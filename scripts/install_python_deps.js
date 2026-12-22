@@ -3,6 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { spawnSync } = require('child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -21,6 +22,49 @@ function runCheck(cmd, baseArgs, extraArgs, stdio = 'pipe') {
     return res.status === 0 && !res.error;
 }
 
+function probeRealPython(cmd, baseArgs = []) {
+    try {
+        const res = spawnSync(cmd, [...baseArgs, '-c', 'import sys; print(sys.executable)'], {
+            cwd: ROOT_DIR,
+            encoding: 'utf8',
+            timeout: 5000,
+        });
+        if (res.status !== 0 || res.error) return null;
+        const exe = (res.stdout || '').trim();
+        if (!exe) return null;
+        if (process.platform === 'win32' && /\\WindowsApps\\python/i.test(exe)) return null;
+        return exe;
+    } catch (_) {
+        return null;
+    }
+}
+
+function scanWindowsPythonDirs() {
+    const found = [];
+    const bases = [
+        process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Python') : null,
+        path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Python'),
+        'C:\\',
+        'C:\\Program Files',
+        'C:\\Program Files (x86)',
+    ].filter(Boolean);
+
+    for (const base of bases) {
+        try {
+            if (!fs.existsSync(base)) continue;
+            const entries = fs.readdirSync(base, { withFileTypes: true })
+                .filter(d => d.isDirectory() && /^Python3\d+$/i.test(d.name))
+                .map(d => d.name)
+                .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+            for (const dir of entries) {
+                const cand = path.join(base, dir, 'python.exe');
+                if (fs.existsSync(cand)) found.push(cand);
+            }
+        } catch (_) {}
+    }
+    return [...new Set(found)];
+}
+
 function findPython() {
     const candidates = [];
     if (process.env.PYTHON_BIN) {
@@ -35,6 +79,9 @@ function findPython() {
             { cmd: 'py', baseArgs: ['-3'] },
             { cmd: 'python3', baseArgs: [] }
         );
+        for (const p of scanWindowsPythonDirs()) {
+            candidates.push({ cmd: p, baseArgs: [] });
+        }
     } else {
         candidates.push(
             { cmd: 'python3', baseArgs: [] },
@@ -43,8 +90,9 @@ function findPython() {
     }
 
     for (const c of candidates) {
-        if (runCheck(c.cmd, c.baseArgs, ['--version'])) {
-            return c;
+        const realExe = probeRealPython(c.cmd, c.baseArgs);
+        if (realExe) {
+            return { cmd: realExe, baseArgs: [] };
         }
     }
     return null;

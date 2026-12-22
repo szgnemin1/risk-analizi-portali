@@ -633,7 +633,10 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
             });
         } catch (err) {
             try { fs.unlinkSync(tmpFile); } catch (_) {}
-            res.status(500).json({ error: 'Şablon oluşturulamadı: ' + err.message });
+            const msg = err && err.code === 'ENOENT'
+                ? 'Python 3 bulunamadı. Sunucuda Python 3 kurup "Add Python to PATH" seçeneğini işaretleyin (veya .env dosyasına PYTHON_BIN=C:\\...\\python.exe ekleyin).'
+                : err.message;
+            res.status(500).json({ error: 'Şablon oluşturulamadı: ' + msg });
         }
     });
 
@@ -695,7 +698,10 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
                 message: `${inserted} yeni madde kütüphaneye eklendi.${skippedDuplicate > 0 ? ` (${skippedDuplicate} mükerrer madde atlandı)` : ''}`
             });
         } catch (err) {
-            res.status(500).json({ error: 'Toplu yükleme hatası: ' + err.message });
+            const msg = err && err.code === 'ENOENT'
+                ? 'Python 3 bulunamadı. Sunucuda Python 3 kurup "Add Python to PATH" seçeneğini işaretleyin (veya .env dosyasına PYTHON_BIN=C:\\...\\python.exe ekleyin).'
+                : err.message;
+            res.status(500).json({ error: 'Toplu yükleme hatası: ' + msg });
         } finally {
             try { fs.unlinkSync(tmpFile); } catch (_) {}
         }
