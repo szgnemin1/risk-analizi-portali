@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+
+# Private Databases & Runtime Data (NEVER commit to GitHub)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+backups/
+uploads/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Generated / Temporary Files
+*.log
+*.pdf
+public/*.pdf
+public/*.xlsx
+public/*_preview.png
+
+# OS Metadata
+.DS_Store
+Thumbs.db

@@ -1,0 +1,47 @@
+# PolyForm Noncommercial License 1.0.0
+
+https://polyformproject.org/licenses/noncommercial/1.0.0
+
+Copyright (c) 2026 Mehmet Emin Sezgin (szgn_emin) <m.e.sezgin04@gmail.com>
+
+## 1. License Grant
+Each contributor grants you a license, as to its own copyright and other intellectual property rights, to run, copy, modify, distribute, and otherwise use this software, subject to the conditions below.
+
+## 2. Noncommercial Purpose (Ticari Olmayan Kullanım Amacı)
+You may run, copy, modify, distribute, and otherwise use this software only for noncommercial purposes.
+
+"Noncommercial purposes" means any use of this software:
+1. That does not have as its primary purpose or directed towards commercial advantage or monetary compensation; and
+2. Where you do not receive, charge, or require any fee, payment, or other monetary consideration in connection with the software.
+
+## 3. Strict Prohibition Against Commercial Sale & Bundling (Satış ve Sisteme Dahil Ederek Pazarlama Yasağı)
+Under no circumstances may you sell, resell, sublicense, rent, lease, offer as a paid SaaS/service, or charge any fee for this software, its source code, or any modified or derivative versions thereof, whether standalone or incorporated/bundled into another software, product, or system without prior written permission from the copyright holder (Mehmet Emin Sezgin / szgn_emin). Any attempt to monetize, sell, or commercially distribute this software or a system containing it constitutes an immediate breach of this license and terminates all rights granted herein.
+
+## 4. Notices
+You must ensure that anyone who gets a copy of any part of this software from you also gets a copy of this license and all copyright notices.
+
+## 5. Fair Use
+This license does not limit your rights under fair use, fair dealing, or other exceptions to copyright.
+
+## 6. No Other Rights
+These terms do not grant you any right to use any contributor's name, trademark, or logo.
+
+## 7. Disclaimer of Warranties
+This software is provided "as is", without warranty of any kind, express or implied. In no event shall the authors or copyright holders be liable for any claim, damages, or other liability.
+
+---
+
+## Türkçe Açıklama ve Hukuki Şartlar
+
+Bu yazılımın tüm fikri ve mali hakları **Mehmet Emin Sezgin (`szgn_emin`, `m.e.sezgin04@gmail.com`)** tarafına aittir. Yazılım **PolyForm Noncommercial License 1.0.0** koşulları altında açık kaynak olarak sunulmaktadır.
+
+1. **Açık Kaynak İnceleme ve Ticari Olmayan Kullanım:**
+   Kaynak kodları şahsi öğrenme, inceleme ve yazarın yazılı izniyle tanımlanmış ticari olmayan veya yetkili kurum içi operasyonlar kapsamında kullanılabilir.
+
+2. **İzinsiz Satış ve Başka Bir Sisteme Dahil Ederek Satma Yasağı:**
+   - Bu yazılımın, kaynak kodlarının veya bunlardan türetilen herhangi bir sürümünün yazarın önceden alınmış açık yazılı izni olmaksızın **ücret karşılığı satılması, pazarlanması, kiralanması, ücretli SaaS/hizmet olarak sunulması veya alt lisanslanması KESİNLİKLE YASAKTIR.**
+   - Bu yazılımı veya bir parçasını kendi ürününe, paketine ya da sistemine dahil eden üçüncü kişiler dahi, ortaya çıkan ürünü/sistemi para karşılığı satamaz veya ticari kazanç amacıyla pazarlayamaz.
+   - Bu koşullara aykırı her türlü kullanım lisansı kendiliğinden sona erdirir ve 5846 Sayılı Fikir ve Sanat Eserleri Kanunu ile uluslararası fikri mülkiyet mevzuatı kapsamında hukuki/cezai başvuru hakkı doğurur.
+
+3. **Telif Bildiriminin Korunması:**
+   Yazılımın tüm kopyalarında ve türevlerinde bu `LICENSE` metni ile `Copyright (c) 2026 Mehmet Emin Sezgin (szgn_emin) <m.e.sezgin04@gmail.com>` telif bildirimlerinin eksiksiz korunması zorunludur.

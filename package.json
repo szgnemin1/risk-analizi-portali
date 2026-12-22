@@ -1,0 +1,19 @@
+{
+  "name": "risk-analizi-portali",
+  "version": "2.0.0",
+  "description": "Çankaya OSGB Risk Analizi Portalı (risk.cankayaosgb.tr)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --check server.js"
+  },
+  "keywords": [],
+  "author": "Mehmet Emin Sezgin (szgn_emin) <m.e.sezgin04@gmail.com>",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "type": "commonjs",
+  "dependencies": {
+    "better-sqlite3": "^13.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0"
+  }
+}
