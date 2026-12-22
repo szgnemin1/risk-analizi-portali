@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { execFileSync } = require('child_process');
+const { PYTHON_BIN } = require('./lib/runtime');
 const {
     registerOfficeFeatureRoutes,
     createVacationInterceptMiddleware,
@@ -626,7 +627,7 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
         const tmpFile = path.join(os.tmpdir(), `risk_kutuphane_sablon_${Date.now()}.xlsx`);
         try {
             const helperPath = path.join(__dirname, 'library_excel_helper.py');
-            execFileSync('python', [helperPath, '--template', tmpFile], { encoding: 'utf8', timeout: 15000, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
+            execFileSync(PYTHON_BIN, [helperPath, '--template', tmpFile], { encoding: 'utf8', timeout: 15000, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
             res.download(tmpFile, 'Ornek_Risk_Kutuphanesi_Sablonu.xlsx', () => {
                 try { fs.unlinkSync(tmpFile); } catch (_) {}
             });
@@ -653,7 +654,7 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
             fs.writeFileSync(tmpFile, Buffer.from(cleanB64, 'base64'));
 
             const helperPath = path.join(__dirname, 'library_excel_helper.py');
-            const out = execFileSync('python', [helperPath, '--parse', tmpFile], { encoding: 'utf8', timeout: 30000, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
+            const out = execFileSync(PYTHON_BIN, [helperPath, '--parse', tmpFile], { encoding: 'utf8', timeout: 30000, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
             const parsed = JSON.parse(out);
             if (!parsed.success) {
                 throw new Error(parsed.error || 'Dosya okunamadı');
