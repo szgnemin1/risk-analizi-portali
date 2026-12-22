@@ -21,10 +21,10 @@ if ! command -v pm2 >/dev/null 2>&1; then
     sudo npm install -g pm2
 fi
 
-# Python bağımlılıkları (Excel / PDF birleştirme)
-python3 -m pip install --break-system-packages --upgrade openpyxl pypdf || python3 -m pip install --upgrade openpyxl pypdf
-
 cd "$APP_DIR"
+
+# Python bağımlılıkları (Excel / PDF birleştirme: openpyxl, PyMuPDF)
+echo "=== Python bağımlılıkları kuruluyor (requirements.txt) ==="
 npm install --omit=dev
 
 if [ ! -f .env ]; then

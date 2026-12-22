@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --check server.js"
+    "test": "node --check server.js",
+    "install:python": "node scripts/install_python_deps.js",
+    "postinstall": "node scripts/install_python_deps.js"
   },
   "keywords": [],
   "author": "Mehmet Emin Sezgin (szgn_emin) <m.e.sezgin04@gmail.com>",

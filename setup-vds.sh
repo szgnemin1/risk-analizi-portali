@@ -10,7 +10,7 @@ sudo apt update && sudo apt upgrade -y
 
 echo ">>> Node.js v20 ve Temel Araçlar Kuruluyor..."
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs build-essential nginx
+sudo apt install -y nodejs build-essential nginx python3 python3-pip python3-venv chromium fonts-dejavu fonts-liberation
 
 echo ">>> PM2 Süreç Yöneticisi Kuruluyor..."
 sudo npm install -g pm2
