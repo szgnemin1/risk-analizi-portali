@@ -347,6 +347,12 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
+    const compact = rows.length > 10;
+    const superCompact = rows.length > 14;
+    const bodyFontPt = superCompact ? '6.4pt' : (compact ? '7.4pt' : '8pt');
+    const bodyPad = superCompact ? '2px 3px' : (compact ? '4.5px 5px' : '6.5px 5px');
+    const minRowH = superCompact ? 'auto' : (compact ? '26px' : '36px');
+
     const rowsHtml = rows.map((r, idx) => `
         <tr>
             <td class="c-no">${esc(r.no || idx + 1)}</td>
@@ -362,214 +368,405 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
     const iguTitle = company.specialist_title || 'İş Güvenliği Uzmanı';
     const iguCert = company.specialist_cert_no ? `Belge No: ${company.specialist_cert_no}` : '';
     const ihCert = company.doctor_cert_no ? `Belge No: ${company.doctor_cert_no}` : '';
+    const sgkDisplay = (company.sgk_sicil_no || '-') + (company.nace_code ? `  |  NACE: ${company.nace_code} (${data.periods.hazard_label})` : '');
+    const phoneDisplay = company.employer_phone || company.phone || '-';
+    const emailDisplay = company.employer_email || company.email || '-';
 
     return `<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<title>${esc(company.name)} ${esc(meta.eval_year)} Yılı İSG Yıllık Değerlendirme Raporu</title>
+<title>1.0.3 YDP - ${esc(company.name)} ${esc(meta.eval_year)} Yılı İSG Yıllık Değerlendirme</title>
 <style>
-    @page { size: A4 landscape; margin: 9mm 10mm; }
-    * { box-sizing: border-box; }
+    @page {
+        size: A4 landscape;
+        margin: 0 !important;
+    }
+    * {
+        box-sizing: border-box;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
     body {
-        font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-        color: #111827;
         margin: 0;
         padding: 0;
-        font-size: 9.5px;
-        line-height: 1.32;
-        background: #fff;
+        background: #525659;
+        font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+        color: #000000;
     }
-    .sheet { width: 100%; }
-    .header-box {
-        border: 1.5px solid #1e293b;
-        margin-bottom: 6px;
-    }
-    .title-bar {
+    .no-print-bar {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        padding: 8px 16px;
         background: #0f172a;
         color: #ffffff;
-        text-align: center;
-        padding: 6px 10px;
-        font-size: 12px;
-        font-weight: 800;
-        letter-spacing: 0.4px;
-        text-transform: uppercase;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
     }
-    .info-grid {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 9px;
-    }
-    .info-grid td {
-        border: 1px solid #cbd5e1;
-        padding: 3.5px 6px;
-        vertical-align: middle;
-    }
-    .info-label {
-        background: #f1f5f9;
-        font-weight: 700;
-        color: #1e293b;
-        width: 14%;
-        white-space: nowrap;
-    }
-    .info-val { width: 36%; color: #0f172a; }
-    .emp-strip {
+    .btn-action {
         display: inline-flex;
-        gap: 12px;
-        font-weight: 600;
-    }
-    .emp-strip span b { color: #0f172a; }
-    .main-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 4px;
-        font-size: 8.8px;
-    }
-    .main-table th {
-        background: #1e293b;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 14px;
+        background: #2563eb;
         color: #ffffff;
         font-weight: 700;
-        text-align: center;
-        padding: 5px 5px;
-        border: 1px solid #334155;
-        font-size: 8.6px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        text-decoration: none;
+        font-size: 12px;
     }
-    .main-table td {
-        border: 1px solid #94a3b8;
-        padding: 4px 5px;
-        vertical-align: middle;
+    .btn-action:hover { background: #1d4ed8; }
+    .btn-download { background: #dc2626; }
+    .btn-download:hover { background: #b91c1c; }
+
+    .page-wrapper {
+        margin: 14px auto;
+        max-width: 297mm;
     }
-    .main-table tbody tr:nth-child(even) { background: #f8fafc; }
-    .c-no { width: 4%; text-align: center; font-weight: 700; }
-    .c-work { width: 20%; font-weight: 600; color: #0f172a; }
-    .c-date { width: 10%; text-align: center; }
-    .c-person { width: 16%; }
-    .c-repeat { width: 12%; text-align: center; }
-    .c-method { width: 13%; text-align: center; }
-    .c-result { width: 25%; }
-    .footnote {
-        margin-top: 6px;
-        padding: 4px 8px;
-        background: #fffbeb;
-        border: 1px solid #fde68a;
-        color: #78350f;
-        font-size: 8px;
-        font-weight: 600;
-    }
-    .sign-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 8px;
+    .ydr-sheet {
+        width: 297mm;
+        height: 210mm;
+        max-height: 210mm;
+        background: #ffffff;
+        margin: 0 auto;
+        padding: 6mm 8mm;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow: hidden;
+        page-break-after: avoid;
         page-break-inside: avoid;
     }
-    .sign-table th {
-        background: #f1f5f9;
-        border: 1px solid #94a3b8;
-        padding: 4px 6px;
-        font-size: 8.8px;
-        font-weight: 700;
-        text-align: center;
-        width: 25%;
+    .ydr-top {
+        width: 100%;
     }
-    .sign-table td {
-        border: 1px solid #94a3b8;
+    /* Row 1: Title Box (Excel A1:N1) */
+    .ydr-title-box {
+        width: 100%;
+        border: 1.5px solid #000000;
+        border-bottom: none;
+        background: #ffffff;
+        text-align: center;
         padding: 6px 8px;
-        height: 46px;
-        vertical-align: top;
-        text-align: center;
-        font-size: 8.5px;
+        font-size: 20pt;
+        font-weight: bold;
+        color: #0070C0;
+        letter-spacing: 0.4px;
+        line-height: 1.15;
     }
-    .sign-name { font-weight: 700; color: #0f172a; margin-bottom: 2px; }
-    .sign-sub { color: #475569; font-size: 8px; }
+    /* Rows 2-8: Company Info Grid (Excel A2:N8) */
+    .ydr-info-table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1.5px solid #000000;
+        table-layout: fixed;
+        font-size: 8.6pt;
+    }
+    .ydr-info-table td {
+        border: 1px solid #000000;
+        padding: 3.5px 7px;
+        vertical-align: middle;
+        line-height: 1.18;
+        word-wrap: break-word;
+    }
+    .ydr-info-lbl {
+        background: #D9D9D9;
+        color: #000000;
+        font-weight: bold;
+        text-align: left;
+    }
+    .ydr-info-lbl-c {
+        background: #D9D9D9;
+        color: #000000;
+        font-weight: bold;
+        text-align: center;
+        padding: 3px 3px;
+    }
+    .ydr-info-val {
+        background: #ffffff;
+        color: #000000;
+    }
+    .ydr-info-val-c {
+        background: #ffffff;
+        color: #000000;
+        text-align: center;
+        font-weight: bold;
+    }
+    /* Rows 10-18: Main Evaluation Table (Excel A10:N18) */
+    .ydr-main-wrap {
+        flex: 1 1 auto;
+        margin-top: 6px;
+        overflow: hidden;
+    }
+    .ydr-main-table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid #000000;
+        table-layout: fixed;
+        font-size: ${bodyFontPt};
+    }
+    .ydr-main-table th {
+        background: #D9D9D9;
+        color: #000000;
+        font-weight: bold;
+        text-align: center;
+        vertical-align: middle;
+        border: 1px solid #000000;
+        padding: 4px 4px;
+        font-size: 8.2pt;
+        line-height: 1.15;
+    }
+    .ydr-main-table td {
+        border: 1px solid #000000;
+        background: #ffffff;
+        color: #000000;
+        padding: ${bodyPad};
+        vertical-align: middle;
+        line-height: 1.2;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        height: ${minRowH};
+    }
+    .c-no { width: 4%; text-align: center; font-weight: bold; }
+    .c-work { width: 22%; text-align: left; }
+    .c-date { width: 9%; text-align: center; }
+    .c-person { width: 17%; text-align: center; white-space: pre-line; }
+    .c-repeat { width: 10%; text-align: center; }
+    .c-method { width: 10%; text-align: center; }
+    .c-result { width: 28%; text-align: left; white-space: pre-line; }
+
+    /* Rows 19-23: Date Strip (F19:I19) + Signature Block (A20:N23) */
+    .ydr-footer {
+        width: 100%;
+        margin-top: 4px;
+        page-break-inside: avoid;
+    }
+    .ydr-date-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: -1px;
+    }
+    .ydr-date-table td {
+        padding: 2.5px 6px;
+        font-size: 8.5pt;
+        vertical-align: middle;
+    }
+    .ydr-date-lbl {
+        width: 10%;
+        border: 1px solid #000000;
+        background: #D9D9D9;
+        color: #000000;
+        font-weight: bold;
+        text-align: center;
+    }
+    .ydr-date-val {
+        width: 23.334%;
+        border: 1px solid #000000;
+        background: #ffffff;
+        color: #000000;
+        font-weight: bold;
+        text-align: center;
+    }
+    .ydr-sign-table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid #000000;
+        table-layout: fixed;
+    }
+    .ydr-sign-table td {
+        width: 33.333%;
+        border: 1px solid #000000;
+        text-align: center;
+        vertical-align: top;
+        padding: 5px 8px 6px 8px;
+        height: 70px;
+        background: #ffffff;
+        color: #000000;
+    }
+    .ydr-sign-title {
+        font-size: 8.5pt;
+        font-weight: bold;
+        color: #000000;
+        margin-bottom: 2px;
+    }
+    .ydr-sign-name {
+        font-size: 8.2pt;
+        font-weight: bold;
+        color: #000000;
+    }
+    .ydr-sign-sub {
+        font-size: 7.2pt;
+        color: #333333;
+        margin-top: 1px;
+    }
+    .ydr-sign-space {
+        height: 22px;
+    }
+    .ydr-sign-line {
+        font-size: 7pt;
+        color: #333333;
+        border-top: 1px dashed #666666;
+        width: 120px;
+        margin: 0 auto;
+        padding-top: 2px;
+    }
+
+    @media print {
+        body {
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        .no-print-bar {
+            display: none !important;
+        }
+        .page-wrapper {
+            margin: 0 !important;
+            max-width: 100% !important;
+        }
+        .ydr-sheet {
+            width: 297mm !important;
+            height: 210mm !important;
+            max-height: 210mm !important;
+            margin: 0 !important;
+            padding: 6mm 8mm !important;
+            box-shadow: none !important;
+            border: none !important;
+            page-break-after: avoid !important;
+            page-break-inside: avoid !important;
+        }
+    }
 </style>
 </head>
 <body>
-<div class="sheet">
-    <div class="header-box">
-        <div class="title-bar">${esc(company.name)} — ${esc(meta.eval_year)} YILI İSG YILLIK DEĞERLENDİRME RAPORU</div>
-        <table class="info-grid">
-            <tr>
-                <td class="info-label">İşyerinin Unvanı:</td>
-                <td class="info-val"><strong>${esc(company.name)}</strong></td>
-                <td class="info-label">SGK Sicil No / NACE:</td>
-                <td class="info-val">${esc(company.sgk_sicil_no || '-')} &nbsp;|&nbsp; ${esc(company.nace_code || '-')} (${esc(data.periods.hazard_label)})</td>
-            </tr>
-            <tr>
-                <td class="info-label">Adresi:</td>
-                <td class="info-val">${esc(company.address || '-')}</td>
-                <td class="info-label">Tel No / E-posta:</td>
-                <td class="info-val">${esc(company.employer_phone || company.phone || '-')} &nbsp;|&nbsp; ${esc(company.employer_email || company.email || '-')}</td>
-            </tr>
-            <tr>
-                <td class="info-label">Çalışan Sayısı:</td>
-                <td class="info-val">
-                    <div class="emp-strip">
-                        <span>Erkek: <b>${emp_counts.male}</b></span>
-                        <span>Kadın: <b>${emp_counts.female}</b></span>
-                        <span>Genç: <b>${emp_counts.young}</b></span>
-                        <span>Çocuk: <b>${emp_counts.child}</b></span>
-                        <span>Toplam: <b>${emp_counts.total}</b></span>
-                    </div>
-                </td>
-                <td class="info-label">Değerlendirme / Hazırlama:</td>
-                <td class="info-val">${esc(meta.eval_year)} Yılı &nbsp;|&nbsp; Hazırlama Tarihi: <strong>${esc(meta.eval_prep_date)}</strong></td>
-            </tr>
-        </table>
+<div class="no-print-bar">
+    <div style="display:flex; align-items:center; gap:10px;">
+        <span style="font-weight:900; font-size:14px; color:#38bdf8;">📋 1.0.3 YDP</span>
+        <span>${esc(meta.eval_year)} Yılı İSG Yıllık Değerlendirme — <strong>${esc(company.name)}</strong></span>
     </div>
-
-    <table class="main-table">
-        <thead>
-            <tr>
-                <th>Sıra No.</th>
-                <th>Yapılan Çalışmalar</th>
-                <th>Tarih</th>
-                <th>Yapan Kişi ve Unvanı</th>
-                <th>Tekrar Sayısı</th>
-                <th>Kullanılan Yöntem</th>
-                <th>Sonuç ve Yorum</th>
-            </tr>
-        </thead>
-        <tbody>
-            ${rowsHtml}
-        </tbody>
-    </table>
-
-    <div class="footnote">
-        NOT: İşyerindeki çalışan sayısı (&lt;50 / &ge;50), tehlike sınıfı (${esc(data.periods.hazard_label)}) ve saha kontrol durumlarına göre periyotlar otomatik hesaplanmıştır. "İş Ekipmanları / Elektrik / Kurul Eğitimi / Yüksekte Çalışma" kapsamındaki faaliyetler saha durumuna göre güncellenir.
+    <div style="display:flex; gap:8px;">
+        <button onclick="window.print()" class="btn-action">🖨️ Önizle / Yazdır</button>
+        ${company.id ? `<a href="/api/companies/${company.id}/reports/ydr-download-pdf" class="btn-action btn-download">📄 PDF İndir</a>` : ''}
     </div>
-
-    <table class="sign-table">
-        <thead>
-            <tr>
-                <th>İş Güvenliği Uzmanı (İGU)</th>
-                <th>İşyeri Hekimi (İH)</th>
-                <th>Hazırlama Tarihi</th>
-                <th>İşveren / İşveren Vekili</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>
-                    <div class="sign-name">${esc(meta.igu_name)}</div>
-                    <div class="sign-sub">${esc(iguTitle)} ${esc(iguCert)}</div>
-                </td>
-                <td>
-                    <div class="sign-name">${esc(meta.ih_name)}</div>
-                    <div class="sign-sub">İşyeri Hekimi ${esc(ihCert)}</div>
-                </td>
-                <td>
-                    <div class="sign-name">${esc(meta.eval_prep_date)}</div>
-                    <div class="sign-sub">Yıllık Değerlendirme Onayı</div>
-                </td>
-                <td>
-                    <div class="sign-name">${esc(meta.employer_rep)}</div>
-                    <div class="sign-sub">İmza / Kaşe</div>
-                </td>
-            </tr>
-        </tbody>
-    </table>
 </div>
-${autoPrint ? '<script>window.onload = function(){ setTimeout(function(){ window.print(); }, 350); };</script>' : ''}
+
+<div class="page-wrapper">
+    <div class="ydr-sheet">
+        <div class="ydr-top">
+            <div class="ydr-title-box">${esc(meta.eval_year)} YILI İSG YILLIK DEĞERLENDİRME</div>
+            <table class="ydr-info-table">
+                <colgroup>
+                    <col style="width:14%">
+                    <col style="width:8%">
+                    <col style="width:9%">
+                    <col style="width:8%">
+                    <col style="width:9%">
+                    <col style="width:8%">
+                    <col style="width:9%">
+                    <col style="width:8%">
+                    <col style="width:9%">
+                    <col style="width:9%">
+                    <col style="width:9%">
+                </colgroup>
+                <tr>
+                    <td class="ydr-info-lbl">İşyerinin Unvanı</td>
+                    <td class="ydr-info-val" colspan="10"><strong>${esc(company.name)}</strong></td>
+                </tr>
+                <tr>
+                    <td class="ydr-info-lbl">SGK Sicil No</td>
+                    <td class="ydr-info-val" colspan="10">${esc(sgkDisplay)}</td>
+                </tr>
+                <tr>
+                    <td class="ydr-info-lbl">Adresi</td>
+                    <td class="ydr-info-val" colspan="10">${esc(company.address || '-')}</td>
+                </tr>
+                <tr>
+                    <td class="ydr-info-lbl">Tel No</td>
+                    <td class="ydr-info-val" colspan="4">${esc(phoneDisplay)}</td>
+                    <td class="ydr-info-lbl-c">E-posta</td>
+                    <td class="ydr-info-val" colspan="5">${esc(emailDisplay)}</td>
+                </tr>
+                <tr>
+                    <td class="ydr-info-lbl">Çalışan sayısı</td>
+                    <td class="ydr-info-lbl-c">Erkek</td>
+                    <td class="ydr-info-val-c">${emp_counts.male}</td>
+                    <td class="ydr-info-lbl-c">Kadın</td>
+                    <td class="ydr-info-val-c">${emp_counts.female}</td>
+                    <td class="ydr-info-lbl-c">Genç</td>
+                    <td class="ydr-info-val-c">${emp_counts.young}</td>
+                    <td class="ydr-info-lbl-c">Çocuk</td>
+                    <td class="ydr-info-val-c">${emp_counts.child}</td>
+                    <td class="ydr-info-lbl-c">Toplam</td>
+                    <td class="ydr-info-val-c">${emp_counts.total}</td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="ydr-main-wrap">
+            <table class="ydr-main-table">
+                <thead>
+                    <tr>
+                        <th class="c-no">Sıra No.</th>
+                        <th class="c-work" style="text-align:center;">Yapılan çalışmalar</th>
+                        <th class="c-date">Tarih</th>
+                        <th class="c-person">Yapan Kişi ve Unvanı</th>
+                        <th class="c-repeat">Tekrar Sayısı</th>
+                        <th class="c-method">Kullanılan Yöntem</th>
+                        <th class="c-result" style="text-align:center;">Sonuç ve Yorum</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="ydr-footer">
+            <table class="ydr-date-table">
+                <tr>
+                    <td style="width:33.333%;"></td>
+                    <td class="ydr-date-lbl">Tarih</td>
+                    <td class="ydr-date-val">${esc(meta.eval_prep_date)}</td>
+                    <td style="width:33.333%;"></td>
+                </tr>
+            </table>
+            <table class="ydr-sign-table">
+                <tr>
+                    <td>
+                        <div class="ydr-sign-title">İş Güvenliği Uzmanı</div>
+                        <div class="ydr-sign-name">${esc(meta.igu_name)}</div>
+                        <div class="ydr-sign-sub">${esc(iguTitle)} ${esc(iguCert)}</div>
+                        <div class="ydr-sign-space"></div>
+                        <div class="ydr-sign-line">İmza</div>
+                    </td>
+                    <td>
+                        <div class="ydr-sign-title">İşyeri Hekimi</div>
+                        <div class="ydr-sign-name">${esc(meta.ih_name)}</div>
+                        <div class="ydr-sign-sub">İşyeri Hekimi ${esc(ihCert)}</div>
+                        <div class="ydr-sign-space"></div>
+                        <div class="ydr-sign-line">İmza</div>
+                    </td>
+                    <td>
+                        <div class="ydr-sign-title">İşveren / İşveren Vekili</div>
+                        <div class="ydr-sign-name">${esc(meta.employer_rep)}</div>
+                        <div class="ydr-sign-sub">&nbsp;</div>
+                        <div class="ydr-sign-space"></div>
+                        <div class="ydr-sign-line">Kaşe / İmza</div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</div>
+${autoPrint ? '<script>window.addEventListener("load", function(){ setTimeout(function(){ window.print(); }, 400); });</script>' : ''}
 </body>
 </html>`;
 }

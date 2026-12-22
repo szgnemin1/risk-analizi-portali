@@ -1585,20 +1585,29 @@ function generateYcpReport(company, db, autoPrint = false) {
             border: 1.5px solid #000000;
         }
         .ycp-comp-name {
-            font-size: 11pt;
+            font-size: 8.5pt;
             font-weight: bold;
             color: #000000;
             text-transform: uppercase;
             font-family: Arial, sans-serif;
-            line-height: 1.2;
+            line-height: 1.15;
+            margin-bottom: 1px;
         }
         .ycp-doc-title {
-            font-size: 9.5pt;
+            font-size: 16pt;
+            font-weight: bold;
+            color: #0070C0;
+            font-family: Arial, sans-serif;
+            letter-spacing: 0.5px;
+            line-height: 1.12;
+        }
+        .ycp-doc-sub {
+            font-size: 7.5pt;
             font-weight: bold;
             color: #000000;
             font-family: Arial, sans-serif;
-            margin-top: 2px;
-            line-height: 1.2;
+            margin-top: 1px;
+            line-height: 1.1;
         }
         .ycp-antet-meta {
             width: 210px;
@@ -1737,7 +1746,7 @@ function generateYcpReport(company, db, autoPrint = false) {
             border: 1px solid #000000;
             text-align: center;
             vertical-align: top;
-            padding: 3px 6px;
+            padding: 4px 6px 6px 6px;
             font-size: 7.5pt;
             background: #ffffff;
         }
@@ -1757,14 +1766,14 @@ function generateYcpReport(company, db, autoPrint = false) {
             color: #333;
         }
         .ycp-sig-space {
-            height: 18px;
+            height: 22px;
         }
         .ycp-sig-line {
             font-size: 7pt;
             border-top: 1px dashed #666;
             width: 110px;
             margin: 0 auto;
-            padding-top: 1px;
+            padding-top: 2px;
         }
 
         @media print {
@@ -1817,7 +1826,8 @@ function generateYcpReport(company, db, autoPrint = false) {
                 <tr>
                     <td class="ycp-antet-title">
                         <div class="ycp-comp-name">${company.name}</div>
-                        <div class="ycp-doc-title">${year} YILI İŞ SAĞLIĞI VE GÜVENLİĞİ YILLIK ÇALIŞMA PLANI  ( ${naceStr} / ${sgkStr} )</div>
+                        <div class="ycp-doc-title">YILLIK ÇALIŞMA PLANI</div>
+                        <div class="ycp-doc-sub">${year} YILI &nbsp;( ${naceStr} / ${sgkStr} )</div>
                     </td>
                     <td class="ycp-antet-meta">
                         <table class="ycp-meta-table">
@@ -1839,10 +1849,10 @@ function generateYcpReport(company, db, autoPrint = false) {
                 <thead>
                     <tr>
                         <th style="width:24px;">NO</th>
-                        <th colspan="2" style="width:385px;">KONU / FAALİYET / AÇIKLAMA</th>
+                        <th colspan="2" style="width:385px;">KONU</th>
                         <th style="width:90px;">Sorumlu</th>
                         <th style="width:20px;">P/G</th>
-                        ${months.map(m => `<th class="ycp-month-col">${year}<br>${m}</th>`).join('')}
+                        ${months.map(m => `<th class="ycp-month-col">${m}</th>`).join('')}
                     </tr>
                 </thead>
                 <tbody>
