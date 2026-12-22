@@ -1295,9 +1295,11 @@ function formatYcpCert(raw, prefix) {
 // 1.0.2 YÇP ORTAK VERİ MOTORU (Çalışan <50 Kurul Hariç + Özel Düzenleme/Silme)
 // -------------------------------------------------------------
 function getCompanyYcpPlanData(company) {
-    const rawDate = (company.revision_date && String(company.revision_date).trim())
-        ? String(company.revision_date).trim()
-        : (company.rd_realization_date || company.contract_date || new Date().toLocaleDateString('tr-TR'));
+    const rawDate = (company.ycp_prep_date && String(company.ycp_prep_date).trim())
+        ? String(company.ycp_prep_date).trim()
+        : ((company.revision_date && String(company.revision_date).trim())
+            ? String(company.revision_date).trim()
+            : (company.rd_realization_date || company.contract_date || new Date().toLocaleDateString('tr-TR')));
     let dateStr = rawDate;
     let year = 2026;
     let publishMonth = 3;
@@ -1397,8 +1399,8 @@ function getCompanyYcpPlanData(company) {
                         group: groupVal.trim(),
                         desc: descVal.trim(),
                         resp: respVal.trim(),
-                        months: normalizeMonthList(act.months, true),
-                        g_months: normalizeMonthList(act.g_months, true)
+                        months: normalizeMonthList(act.months, false),
+                        g_months: normalizeMonthList(act.g_months, false)
                     };
                 });
                 isCustom = true;
@@ -1429,11 +1431,13 @@ function generateYcpReport(company, db, autoPrint = false) {
     const isKurulRequired = plan.is_kurul_required;
     const revNo = company.revision_no || '00';
 
-    const specialistName = (company.specialist_name || 'TURGUT AYHAN').trim();
-    const docName = (company.doctor_name || 'LEYLA TEKŞAN ÖZALP').trim();
-    const specCert = specialistName ? formatYcpCert(company.specialist_cert_no || YCP_SPEC_CERT_MAP[specialistName] || '', 'İGU') : '';
-    const docCert = docName ? formatYcpCert(company.doctor_cert_no || YCP_DOC_CERT_MAP[docName] || '', 'İH') : '';
-    const employerName = company.employer_name || company.name || 'İrfan MERAL';
+    const rawSpecName = String(company.specialist_name || '').trim();
+    const rawDocName = String(company.doctor_name || '').trim();
+    const specialistName = rawSpecName || 'İş Güvenliği Uzmanı';
+    const docName = rawDocName || 'İşyeri Hekimi';
+    const specCert = rawSpecName ? formatYcpCert(company.specialist_cert_no || YCP_SPEC_CERT_MAP[rawSpecName] || '', 'İGU') : '';
+    const docCert = rawDocName ? formatYcpCert(company.doctor_cert_no || YCP_DOC_CERT_MAP[rawDocName] || '', 'İH') : '';
+    const employerName = String(company.employer_name || '').trim() || company.name || 'İşveren / İşveren Vekili';
     const sgkStr = company.sgk_sicil_no || '-';
     const naceStr = company.nace_code || '-';
 
@@ -1925,11 +1929,13 @@ function generateYepReport(company, db, autoPrint = false) {
     const hzClassCss = isCokTehlikeli ? 'cok-tehlikeli' : (isTehlikeli ? 'tehlikeli' : 'az-tehlikeli');
     const empCount = parseInt(company.employee_count_total, 10) || 0;
 
-    const specialistName = (company.specialist_name || 'TURGUT AYHAN').trim();
-    const docName = (company.doctor_name || 'LEYLA TEKŞAN ÖZALP').trim();
-    const specCert = specialistName ? formatYcpCert(company.specialist_cert_no || YCP_SPEC_CERT_MAP[specialistName] || '', 'İGU') : '';
-    const docCert = docName ? formatYcpCert(company.doctor_cert_no || YCP_DOC_CERT_MAP[docName] || '', 'İH') : '';
-    const employerName = company.employer_name || company.name || 'İrfan MERAL';
+    const rawSpecName = String(company.specialist_name || '').trim();
+    const rawDocName = String(company.doctor_name || '').trim();
+    const specialistName = rawSpecName || 'İş Güvenliği Uzmanı';
+    const docName = rawDocName || 'İşyeri Hekimi';
+    const specCert = rawSpecName ? formatYcpCert(company.specialist_cert_no || YCP_SPEC_CERT_MAP[rawSpecName] || '', 'İGU') : '';
+    const docCert = rawDocName ? formatYcpCert(company.doctor_cert_no || YCP_DOC_CERT_MAP[rawDocName] || '', 'İH') : '';
+    const employerName = String(company.employer_name || '').trim() || company.name || 'İşveren / İşveren Vekili';
     const naceOrSgk = company.nace_code ? (company.nace_code + (company.sgk_sicil_no ? ' / ' + company.sgk_sicil_no : '')) : (company.sgk_sicil_no || '-');
 
     // 1- TEMEL EĞİTİM (Excel Sheet 1.02 YEP Birebir)
@@ -2719,6 +2725,18 @@ function generateYepReport(company, db, autoPrint = false) {
 // ENDPOINTS
 // -------------------------------------------------------------
 
+function canAccessCompanyYcp(req, comp) {
+    if (!comp) return false;
+    const ua = String((req.headers && req.headers['user-agent']) || '');
+    const ip = String(req.ip || (req.socket && req.socket.remoteAddress) || '');
+    const isLoopback = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+    if (!req.user && isLoopback && ua.includes('Headless')) return true;
+    if (!req.user) return false;
+    if (req.user.role === 'admin') return true;
+    if (!comp.created_by_user_id) return true;
+    return Number(comp.created_by_user_id) === Number(req.user.id);
+}
+
 // 1.0.2 YÇP (YILLIK ÇALIŞMA PLANI) PREVIEW / PRINT
 app.get('/api/companies/:id/reports/ycp', (req, res) => {
     try {
@@ -2726,6 +2744,7 @@ app.get('/api/companies/:id/reports/ycp', (req, res) => {
         const autoPrint = req.query.autoprint === '1' || req.query.autoprint === 'true';
         const company = db.prepare('SELECT * FROM companies WHERE id=?').get(companyId);
         if (!company) return res.status(404).send('Firma bulunamadı');
+        if (!canAccessCompanyYcp(req, company)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
 
         const html = generateYcpReport(company, db, autoPrint);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -2808,42 +2827,16 @@ app.get('/api/companies/:id/reports/bundle-download-pdf', async (req, res) => {
 app.get('/api/companies/:id/reports/ycp-download-pdf', (req, res) => {
     try {
         const companyId = req.params.id;
-        const company = db.prepare('SELECT * FROM companies WHERE id = ?').get(companyId);
+        const company = db.prepare('SELECT id, name, created_by_user_id FROM companies WHERE id = ?').get(companyId);
         if (!company) return res.status(404).send('Firma bulunamadı.');
-
-        const timestamp = Date.now();
-        const tempPdf = path.join(os.tmpdir(), `ycp_${companyId}_${timestamp}.pdf`);
-        const edgePath = runtime.resolveBrowserPath();
-        const reportUrl = `http://localhost:${PORT}/api/companies/${companyId}/reports/ycp`;
-
-        const args = [
-            '--headless',
-            '--no-pdf-header-footer',
-            '--run-all-compositor-stages-before-draw',
-            `--print-to-pdf=${tempPdf}`,
-            reportUrl
-        ];
-
-        execFile(edgePath, (process.platform === 'win32' ? args : ['--no-sandbox', '--disable-dev-shm-usage', ...args]), { timeout: 40000 }, (error, stdout, stderr) => {
-            if (error || !fs.existsSync(tempPdf)) {
-                console.error('YCP PDF export error:', error || stderr);
-                return res.status(500).send('YÇP PDF oluşturulurken hata meydana geldi: ' + (error ? error.message : stderr));
-            }
-
-            const cleanCompName = safeAsciiFilename(company ? company.name : 'Sirket');
-            const outputFilename = `YCP_Yillik_Calisma_Plani_${cleanCompName}.pdf`;
-
-            res.setHeader('Content-Type', 'application/pdf');
-            res.setHeader('Content-Disposition', `attachment; filename="${outputFilename}"`);
-
-            const fileStream = fs.createReadStream(tempPdf);
-            fileStream.pipe(res);
-            fileStream.on('close', () => {
-                setTimeout(() => {
-                    try { fs.unlinkSync(tempPdf); } catch (e) {}
-                }, 5000);
-            });
-        });
+        if (!canAccessCompanyYcp(req, company)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
+        const cleanCompName = safeAsciiFilename(company.name || 'Sirket');
+        runtime.renderEdgePdf(
+            `http://127.0.0.1:${PORT}/api/companies/${companyId}/reports/ycp`,
+            `ycp_${companyId}`,
+            `YCP_Yillik_Calisma_Plani_${cleanCompName}`,
+            res
+        );
     } catch (err) {
         res.status(500).send('Hata: ' + err.message);
     }
@@ -2855,6 +2848,7 @@ app.get('/api/companies/:id/export/ycp-excel', (req, res) => {
         const companyId = parseInt(req.params.id, 10);
         const company = db.prepare('SELECT * FROM companies WHERE id = ?').get(companyId);
         if (!company) return res.status(404).send('Firma bulunamadı.');
+        if (!canAccessCompanyYcp(req, company)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
 
         const timestamp = Date.now();
         const tempXlsx = path.join(os.tmpdir(), `ycp_${companyId}_${timestamp}.xlsx`);
@@ -2952,8 +2946,9 @@ app.get('/api/companies/:id/reports/yep-download-pdf', (req, res) => {
 // -------------------------------------------------------------
 app.get('/api/companies/:id/ycp-plan', (req, res) => {
     try {
-        const company = db.prepare('SELECT id, name, hazard_class, employee_count_total, nace_code, sgk_sicil_no, revision_no, revision_date, rd_realization_date, contract_date, ycp_custom_data FROM companies WHERE id=?').get(req.params.id);
+        const company = db.prepare('SELECT id, name, hazard_class, employee_count_total, nace_code, sgk_sicil_no, revision_no, revision_date, rd_realization_date, contract_date, ycp_custom_data, created_by_user_id FROM companies WHERE id=?').get(req.params.id);
         if (!company) return res.status(404).json({ error: 'Firma bulunamadı' });
+        if (!canAccessCompanyYcp(req, company)) return res.status(403).json({ error: 'Bu firmaya erişim yetkiniz yok.' });
 
         const plan = getCompanyYcpPlanData(company);
         res.json({
@@ -2971,7 +2966,9 @@ app.get('/api/companies/:id/ycp-plan', (req, res) => {
 app.post('/api/companies/:id/ycp-plan', (req, res) => {
     try {
         const companyId = req.params.id;
-        const company = db.prepare('SELECT contract_date, rd_realization_date, revision_date FROM companies WHERE id=?').get(companyId);
+        const company = db.prepare('SELECT id, contract_date, rd_realization_date, revision_date, created_by_user_id FROM companies WHERE id=?').get(companyId);
+        if (!company) return res.status(404).json({ error: 'Firma bulunamadı' });
+        if (!canAccessCompanyYcp(req, company)) return res.status(403).json({ error: 'Bu firmayı düzenleme yetkiniz yok.' });
         const rawDate = (company && (company.revision_date || company.rd_realization_date || company.contract_date)) || new Date().toLocaleDateString('tr-TR');
         let publishMonth = 3;
         if (rawDate && rawDate.includes('.')) {
@@ -2993,7 +2990,7 @@ app.post('/api/companies/:id/ycp-plan', (req, res) => {
             if (arr.length > 0 && typeof arr[0] === 'boolean') {
                 arr.forEach((v, i) => { if (v) nums.push(i + 1); });
             } else {
-                nums = arr.map(v => parseInt(v, 10)).filter(n => n >= publishMonth && n <= 12);
+                nums = arr.map(v => parseInt(v, 10)).filter(n => n >= 1 && n <= 12);
             }
             return Array.from(new Set(nums)).sort((a, b) => a - b);
         };
@@ -3017,6 +3014,9 @@ app.post('/api/companies/:id/ycp-plan', (req, res) => {
 app.delete('/api/companies/:id/ycp-plan', (req, res) => {
     try {
         const companyId = req.params.id;
+        const company = db.prepare('SELECT id, created_by_user_id FROM companies WHERE id=?').get(companyId);
+        if (!company) return res.status(404).json({ error: 'Firma bulunamadı' });
+        if (!canAccessCompanyYcp(req, company)) return res.status(403).json({ error: 'Bu firmayı sıfırlama yetkiniz yok.' });
         db.prepare('UPDATE companies SET ycp_custom_data=NULL WHERE id=?').run(companyId);
         res.json({ success: true, message: 'Yıllık Çalışma Planı varsayılan formülize haline sıfırlandı' });
     } catch (err) {

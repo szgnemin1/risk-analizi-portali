@@ -9216,9 +9216,7 @@
                 ih_cert_no: document.getElementById('annIhCert').value.trim(),
                 employer_rep: document.getElementById('annEmployerRep').value.trim(),
                 checks: collectAnnualChecks(),
-                ydr_rows: null,
-                ycp_rows: null,
-                sync_ycp: true
+                ...(!activeAnnualId ? { ydr_rows: null, ycp_rows: null, sync_ycp: true } : {})
             };
             const url = activeAnnualId ? `/api/annual-evals/${activeAnnualId}` : '/api/annual-evals';
             const method = activeAnnualId ? 'PUT' : 'POST';

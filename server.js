@@ -296,7 +296,7 @@ app.get('/api/companies/:id', (req, res) => {
 
 function updateCompanyAllFields(id, b) {
     const totalEmp = parseInt(b.employee_count_total) || 
-        ((parseInt(b.employee_count_male) || 0) + (parseInt(b.employee_count_female) || 0) + (parseInt(b.employee_count_young) || 0)) || 1;
+        ((parseInt(b.employee_count_male) || 0) + (parseInt(b.employee_count_female) || 0) + (parseInt(b.employee_count_young) || 0) + (parseInt(b.employee_count_child) || 0)) || 1;
     const isUnder10 = totalEmp <= 10;
 
     // 10 ve daha az çalışanı olan işyerlerinde mevzuat gereği tek Destek Elemanı (Söndürme/Kurtarma/Koruma)
@@ -347,7 +347,7 @@ function updateCompanyAllFields(id, b) {
             dsp_name=?, dsp_cert_no=?, dsp_phone=?,
             osgb_name=?, osgb_cert_no=?, osgb_tax_office=?, osgb_phone=?, osgb_email=?, osgb_address=?,
             sgk_coordinator=?,
-            employee_count_male=?, employee_count_female=?, employee_count_young=?, employee_count_disabled=?, employee_count_total=?,
+            employee_count_male=?, employee_count_female=?, employee_count_young=?, employee_count_child=?, employee_count_disabled=?, employee_count_total=?,
             rep1_name=?, rep1_phone=?, rep2_name=?, rep2_phone=?, rep3_name=?, rep3_phone=?, rep4_name=?, rep4_phone=?, rep5_name=?, rep5_phone=?, rep6_name=?, rep6_phone=?,
             employee_rep=?, support_staff=?, knowledgeable_worker=?,
             emergency_ilkyardim_leader=?, emergency_ilkyardim_phone=?, emergency_ilkyardim_member1=?, emergency_ilkyardim_member2=?, emergency_ilkyardim_member3=?, emergency_ilkyardim_member4=?, emergency_ilkyardim_member5=?, emergency_ilkyardim_member6=?,
@@ -372,7 +372,7 @@ function updateCompanyAllFields(id, b) {
         b.dsp_name || '', b.dsp_cert_no || '', b.dsp_phone || '',
         b.osgb_name || defaultOsgbName, b.osgb_cert_no || defaultOsgbCert, b.osgb_tax_office || defaultOsgbTax, b.osgb_phone || defaultOsgbPhone, b.osgb_email || defaultOsgbEmail, b.osgb_address || defaultOsgbAddress,
         b.sgk_coordinator || '',
-        parseInt(b.employee_count_male) || 0, parseInt(b.employee_count_female) || 0, parseInt(b.employee_count_young) || 0, parseInt(b.employee_count_disabled) || 0, totalEmp,
+        parseInt(b.employee_count_male) || 0, parseInt(b.employee_count_female) || 0, parseInt(b.employee_count_young) || 0, parseInt(b.employee_count_child) || 0, parseInt(b.employee_count_disabled) || 0, totalEmp,
         b.rep1_name || '', b.rep1_phone || '', b.rep2_name || '', b.rep2_phone || '', b.rep3_name || '', b.rep3_phone || '', b.rep4_name || '', b.rep4_phone || '', b.rep5_name || '', b.rep5_phone || '', b.rep6_name || '', b.rep6_phone || '',
         b.rep1_name || b.employee_rep || '', cleanStaff, b.knowledgeable_worker || '',
         b.emergency_ilkyardim_leader || '', b.emergency_ilkyardim_phone || '', b.emergency_ilkyardim_member1 || '', b.emergency_ilkyardim_member2 || '', b.emergency_ilkyardim_member3 || '', b.emergency_ilkyardim_member4 || '', b.emergency_ilkyardim_member5 || '', b.emergency_ilkyardim_member6 || '',
@@ -1862,8 +1862,8 @@ app.get('/api/adep-modules/:code/preview', (req, res) => {
 // Modular Route Registration
 registerDataTransferRoutes(app, db, { DB_PATH, reloadDbFromFile });
 const { replaceDocumentPlaceholders } = registerRiskReportRoutes(app, db, runtime);
-const { generateYcpReport } = registerAdepAndAssignmentRoutes(app, db, runtime, { replaceDocumentPlaceholders });
-registerAnnualRoutes(app, db, runtime, { generateYcpReport });
+const { generateYcpReport, getCompanyYcpPlanData } = registerAdepAndAssignmentRoutes(app, db, runtime, { replaceDocumentPlaceholders });
+registerAnnualRoutes(app, db, runtime, { generateYcpReport, getCompanyYcpPlanData });
 
 // Single Page Frontend
 app.use((req, res) => {

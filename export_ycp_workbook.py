@@ -8,7 +8,7 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE_PATH = os.path.join(SCRIPT_DIR, "ycp_master_template.xlsx")
-DB_PATH = os.path.join(SCRIPT_DIR, "isg_database.db")
+DB_PATH = os.environ.get("DB_PATH") or os.path.join(SCRIPT_DIR, "isg_database.db")
 
 def export_ycp_excel(company_id, output_path):
     conn = sqlite3.connect(DB_PATH)
@@ -26,7 +26,9 @@ def export_ycp_excel(company_id, output_path):
     company_name = company['name'] or 'Firma Ünvanı'
     nace_code = company['nace_code'] or '-'
     sgk_no = company['sgk_sicil_no'] or '-'
-    raw_date = company['contract_date'] or company['rd_realization_date'] or '13.03.2026'
+    raw_date = (company['revision_date'] or '').strip() if 'revision_date' in company.keys() and company['revision_date'] else ''
+    if not raw_date:
+        raw_date = company['rd_realization_date'] or company['contract_date'] or datetime.date.today().strftime('%d.%m.%Y')
     rev_no = company['revision_no'] or '00'
     emp_count = int(company['employee_count_total'] or 0)
     is_kurul_required = emp_count >= 50
@@ -46,11 +48,11 @@ def export_ycp_excel(company_id, output_path):
         if len(parts) >= 3:
             year = int(parts[0]) if parts[0].isdigit() else 2026
 
-    spec_name = company['specialist_name'] or 'Turgut AYHAN'
-    spec_cert = company['specialist_cert_no'] or 'İGU-278389'
-    doc_name = company['doctor_name'] or 'Leyla Tekşan ÖZALP'
-    doc_cert = company['doctor_cert_no'] or 'İH-250649'
-    employer_name = company['employer_name'] or 'İrfan MERAL'
+    spec_name = company['specialist_name'] or 'İş Güvenliği Uzmanı'
+    spec_cert = company['specialist_cert_no'] or '-'
+    doc_name = company['doctor_name'] or 'İşyeri Hekimi'
+    doc_cert = company['doctor_cert_no'] or '-'
+    employer_name = company['employer_name'] or 'İşveren / İşveren Vekili'
 
     # Replace placeholders in cells
     replacements = {

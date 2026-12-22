@@ -8,7 +8,33 @@ const ROOT_DIR = path.join(__dirname, '..');
 
 function registerAnnualRoutes(app, db, runtime, deps) {
     const { PORT, safeAsciiFilename } = runtime;
-    const { generateYcpReport } = deps;
+    const { generateYcpReport, getCompanyYcpPlanData } = deps;
+
+    function canAccessCompany(req, comp) {
+        if (!comp) return false;
+        const ua = String((req.headers && req.headers['user-agent']) || '');
+        const ip = String(req.ip || (req.socket && req.socket.remoteAddress) || '');
+        const isLoopback = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+        if (!req.user && isLoopback && ua.includes('Headless')) return true;
+        if (!req.user) return false;
+        if (req.user.role === 'admin') return true;
+        if (!comp.created_by_user_id) return true;
+        return Number(comp.created_by_user_id) === Number(req.user.id);
+    }
+
+    function canAccessAnnualEval(req, rec) {
+        if (!rec) return false;
+        const ua = String((req.headers && req.headers['user-agent']) || '');
+        const ip = String(req.ip || (req.socket && req.socket.remoteAddress) || '');
+        const isLoopback = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+        if (!req.user && isLoopback && ua.includes('Headless')) return true;
+        if (!req.user) return false;
+        if (req.user.role === 'admin') return true;
+        if (!rec.created_by_user_id) return true;
+        if (Number(rec.created_by_user_id) === Number(req.user.id)) return true;
+        if (req.user.igu_cert_no && rec.igu_cert_no && String(req.user.igu_cert_no).trim() === String(rec.igu_cert_no).trim()) return true;
+        return false;
+    }
 
 // YDR (YILLIK DEĞERLENDİRME RAPORU) VERİ MOTORU & HTML ÇIKTISI
 // -------------------------------------------------------------
@@ -292,6 +318,7 @@ function getCompanyYdrData(company) {
     const empMale = parseInt(company.employee_count_male, 10) || 0;
     const empFemale = parseInt(company.employee_count_female, 10) || 0;
     const empYoung = parseInt(company.employee_count_young, 10) || 0;
+    const empChild = parseInt(company.employee_count_child, 10) || 0;
 
     return {
         is_custom: isCustom,
@@ -302,7 +329,7 @@ function getCompanyYdrData(company) {
             male: empMale,
             female: empFemale,
             young: empYoung,
-            child: 0,
+            child: empChild,
             total: empTotal
         },
         kurul_required: empTotal >= 50,
@@ -551,6 +578,7 @@ app.get('/api/companies/:id/ydr-plan', (req, res) => {
     try {
         const company = db.prepare('SELECT * FROM companies WHERE id=?').get(req.params.id);
         if (!company) return res.status(404).json({ error: 'Firma bulunamadı' });
+        if (!canAccessCompany(req, company)) return res.status(403).json({ error: 'Bu firmaya erişim yetkiniz yok.' });
         const data = getCompanyYdrData(company);
         res.json({
             ...data,
@@ -569,6 +597,7 @@ app.post('/api/companies/:id/ydr-plan', (req, res) => {
         const companyId = req.params.id;
         const company = db.prepare('SELECT * FROM companies WHERE id=?').get(companyId);
         if (!company) return res.status(404).json({ error: 'Firma bulunamadı' });
+        if (!canAccessCompany(req, company)) return res.status(403).json({ error: 'Bu firmayı düzenleme yetkiniz yok.' });
 
         const payload = {
             meta: req.body.meta || {},
@@ -655,6 +684,9 @@ app.post('/api/companies/:id/ydr-plan', (req, res) => {
 
 app.delete('/api/companies/:id/ydr-plan', (req, res) => {
     try {
+        const company = db.prepare('SELECT id, created_by_user_id FROM companies WHERE id=?').get(req.params.id);
+        if (!company) return res.status(404).json({ error: 'Firma bulunamadı' });
+        if (!canAccessCompany(req, company)) return res.status(403).json({ error: 'Bu firmayı sıfırlama yetkiniz yok.' });
         db.prepare('UPDATE companies SET ydr_custom_data=NULL WHERE id=?').run(req.params.id);
         res.json({ success: true, message: 'Yıllık Değerlendirme Raporu otomatik formülize haline sıfırlandı.' });
     } catch (err) {
@@ -666,6 +698,7 @@ app.get('/api/companies/:id/reports/ydr', (req, res) => {
     try {
         const company = db.prepare('SELECT * FROM companies WHERE id=?').get(req.params.id);
         if (!company) return res.status(404).send('Firma bulunamadı');
+        if (!canAccessCompany(req, company)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
         const autoPrint = req.query.autoprint === '1' || req.query.autoprint === 'true';
         const html = generateYdrReport(company, db, autoPrint);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -678,42 +711,16 @@ app.get('/api/companies/:id/reports/ydr', (req, res) => {
 app.get('/api/companies/:id/reports/ydr-download-pdf', (req, res) => {
     try {
         const companyId = req.params.id;
-        const company = db.prepare('SELECT * FROM companies WHERE id = ?').get(companyId);
+        const company = db.prepare('SELECT id, name, created_by_user_id FROM companies WHERE id = ?').get(companyId);
         if (!company) return res.status(404).send('Firma bulunamadı.');
-
-        const timestamp = Date.now();
-        const tempPdf = path.join(os.tmpdir(), `ydr_${companyId}_${timestamp}.pdf`);
-        const edgePath = runtime.resolveBrowserPath();
-        const reportUrl = `http://localhost:${PORT}/api/companies/${companyId}/reports/ydr`;
-
-        const args = [
-            '--headless',
-            '--no-pdf-header-footer',
-            '--run-all-compositor-stages-before-draw',
-            `--print-to-pdf=${tempPdf}`,
-            reportUrl
-        ];
-
-        execFile(edgePath, (process.platform === 'win32' ? args : ['--no-sandbox', '--disable-dev-shm-usage', ...args]), { timeout: 40000 }, (error, stdout, stderr) => {
-            if (error || !fs.existsSync(tempPdf)) {
-                console.error('YDR PDF export error:', error || stderr);
-                return res.status(500).send('YDR PDF oluşturulurken hata meydana geldi: ' + (error ? error.message : stderr));
-            }
-
-            const cleanCompName = safeAsciiFilename(company ? company.name : 'Sirket');
-            const outputFilename = `YDR_Yillik_Degerlendirme_Raporu_${cleanCompName}.pdf`;
-
-            res.setHeader('Content-Type', 'application/pdf');
-            res.setHeader('Content-Disposition', `attachment; filename="${outputFilename}"`);
-
-            const fileStream = fs.createReadStream(tempPdf);
-            fileStream.pipe(res);
-            fileStream.on('close', () => {
-                setTimeout(() => {
-                    try { fs.unlinkSync(tempPdf); } catch (e) {}
-                }, 5000);
-            });
-        });
+        if (!canAccessCompany(req, company)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
+        const cleanCompName = safeAsciiFilename(company.name || 'Sirket');
+        runtime.renderEdgePdf(
+            `http://127.0.0.1:${PORT}/api/companies/${companyId}/reports/ydr`,
+            `ydr_${companyId}`,
+            `YDR_Yillik_Degerlendirme_Raporu_${cleanCompName}`,
+            res
+        );
     } catch (err) {
         res.status(500).send('Hata: ' + err.message);
     }
@@ -756,7 +763,9 @@ function annualRecordToCompanyAdapter(rec) {
         employee_count_male: parseInt(rec.emp_male, 10) || 0,
         employee_count_female: parseInt(rec.emp_female, 10) || 0,
         employee_count_young: parseInt(rec.emp_young, 10) || 0,
+        employee_count_child: parseInt(rec.emp_child, 10) || 0,
         employee_count_total: parseInt(rec.emp_total, 10) || 0,
+        ycp_prep_date: rec.ycp_prep_date || `02.01.${rec.work_year || new Date().getFullYear()}`,
         contract_date: rec.ycp_prep_date || `02.01.${rec.work_year || new Date().getFullYear()}`,
         rd_realization_date: rec.eval_prep_date || `31.12.${rec.eval_year || (new Date().getFullYear() - 1)}`,
         adep_date: rec.eval_prep_date || '',
@@ -849,6 +858,7 @@ app.get('/api/annual-evals/:id', (req, res) => {
     try {
         const rec = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
         if (!rec) return res.status(404).json({ error: 'Yıl sonu kaydı bulunamadı' });
+        if (!canAccessAnnualEval(req, rec)) return res.status(403).json({ error: 'Bu kayda erişim yetkiniz yok.' });
         const adapter = annualRecordToCompanyAdapter(rec);
         const ydrData = getCompanyYdrData(adapter);
         const ycpPlan = getCompanyYcpPlanData(adapter);
@@ -933,13 +943,17 @@ app.put('/api/annual-evals/:id', (req, res) => {
         const id = req.params.id;
         const existing = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(id);
         if (!existing) return res.status(404).json({ error: 'Kayıt bulunamadı' });
+        if (!canAccessAnnualEval(req, existing)) return res.status(403).json({ error: 'Bu kaydı düzenleme yetkiniz yok.' });
 
         const b = req.body || {};
         const empMale = b.emp_male !== undefined ? (parseInt(b.emp_male, 10) || 0) : existing.emp_male;
         const empFemale = b.emp_female !== undefined ? (parseInt(b.emp_female, 10) || 0) : existing.emp_female;
         const empYoung = b.emp_young !== undefined ? (parseInt(b.emp_young, 10) || 0) : existing.emp_young;
         const empChild = b.emp_child !== undefined ? (parseInt(b.emp_child, 10) || 0) : existing.emp_child;
-        const empTotal = b.emp_total !== undefined ? (parseInt(b.emp_total, 10) || 0) : (empMale + empFemale + empYoung + empChild);
+        const sumEmp = empMale + empFemale + empYoung + empChild;
+        const empTotal = b.emp_total !== undefined
+            ? (parseInt(b.emp_total, 10) || sumEmp)
+            : (existing.emp_total || sumEmp);
         const checks = b.checks !== undefined ? b.checks : (existing.checks_json ? JSON.parse(existing.checks_json) : {});
 
         const ydrRowsJson = b.ydr_rows === null ? null : (Array.isArray(b.ydr_rows) ? JSON.stringify(b.ydr_rows) : existing.ydr_rows_json);
@@ -999,6 +1013,9 @@ app.put('/api/annual-evals/:id', (req, res) => {
 
 app.delete('/api/annual-evals/:id', (req, res) => {
     try {
+        const existing = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
+        if (!existing) return res.status(404).json({ error: 'Kayıt bulunamadı' });
+        if (!canAccessAnnualEval(req, existing)) return res.status(403).json({ error: 'Bu kaydı silme yetkiniz yok.' });
         db.prepare('DELETE FROM annual_evaluations WHERE id=?').run(req.params.id);
         res.json({ success: true });
     } catch (err) {
@@ -1010,6 +1027,7 @@ app.get('/api/annual-evals/:id/reports/ydr', (req, res) => {
     try {
         const rec = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
         if (!rec) return res.status(404).send('Kayıt bulunamadı');
+        if (!canAccessAnnualEval(req, rec)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
         const autoPrint = req.query.autoprint === '1' || req.query.autoprint === 'true';
         const html = generateYdrReport(annualRecordToCompanyAdapter(rec), db, autoPrint);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -1023,6 +1041,7 @@ app.get('/api/annual-evals/:id/reports/ycp', (req, res) => {
     try {
         const rec = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
         if (!rec) return res.status(404).send('Kayıt bulunamadı');
+        if (!canAccessAnnualEval(req, rec)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
         const autoPrint = req.query.autoprint === '1' || req.query.autoprint === 'true';
         const html = generateYcpReport(annualRecordToCompanyAdapter(rec), db, autoPrint);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -1033,22 +1052,25 @@ app.get('/api/annual-evals/:id/reports/ycp', (req, res) => {
 });
 
 app.get('/api/annual-evals/:id/reports/ydr-download-pdf', (req, res) => {
-    const rec = db.prepare('SELECT id, company_name FROM annual_evaluations WHERE id=?').get(req.params.id);
+    const rec = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
     if (!rec) return res.status(404).send('Kayıt bulunamadı');
+    if (!canAccessAnnualEval(req, rec)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
     const clean = safeAsciiFilename(rec.company_name || 'Sirket');
     runtime.renderEdgePdf(`http://127.0.0.1:${PORT}/api/annual-evals/${rec.id}/reports/ydr`, `annual_ydr_${rec.id}`, `YDR_Yillik_Degerlendirme_${clean}`, res);
 });
 
 app.get('/api/annual-evals/:id/reports/ycp-download-pdf', (req, res) => {
-    const rec = db.prepare('SELECT id, company_name FROM annual_evaluations WHERE id=?').get(req.params.id);
+    const rec = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
     if (!rec) return res.status(404).send('Kayıt bulunamadı');
+    if (!canAccessAnnualEval(req, rec)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
     const clean = safeAsciiFilename(rec.company_name || 'Sirket');
     runtime.renderEdgePdf(`http://127.0.0.1:${PORT}/api/annual-evals/${rec.id}/reports/ycp`, `annual_ycp_${rec.id}`, `YCP_Yillik_Calisma_Plani_${clean}`, res);
 });
 
 app.get('/api/annual-evals/:id/reports/bundle-pdf', async (req, res) => {
-    const rec = db.prepare('SELECT id, company_name FROM annual_evaluations WHERE id=?').get(req.params.id);
+    const rec = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
     if (!rec) return res.status(404).send('Kayıt bulunamadı');
+    if (!canAccessAnnualEval(req, rec)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
     const ts = Date.now();
     const tempFiles = [];
     const mergedPdfPath = path.join(os.tmpdir(), `annual_bundle_${rec.id}_${ts}.pdf`);
@@ -1194,6 +1216,9 @@ try { db.prepare('ALTER TABLE annual_evaluations ADD COLUMN completed INTEGER DE
 
 app.post('/api/annual-evals/:id/complete', (req, res) => {
     try {
+        const rec = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
+        if (!rec) return res.status(404).json({ error: 'Kayıt bulunamadı' });
+        if (!canAccessAnnualEval(req, rec)) return res.status(403).json({ error: 'Bu kaydı tamamlama yetkiniz yok.' });
         db.prepare('UPDATE annual_evaluations SET completed=1, updated_at=CURRENT_TIMESTAMP WHERE id=?').run(req.params.id);
         res.json({ success: true });
     } catch (err) {
