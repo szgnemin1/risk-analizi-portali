@@ -834,24 +834,20 @@ app.get('/api/companies/:id/reports/risk-assessment', (req, res) => {
         .th-col-score { background: #f1f5f9 !important; color: #000000; font-size: 6.5px !important; line-height: 1.05 !important; padding: 1px 0 !important; }
         .c-vcol-head { padding: 1px 0 !important; vertical-align: middle; }
 
-        /* VERTICAL ROTATED 90 DEG CELLS (FAALİYET & ETKİLENEN) - DOES NOT INFLATE ROW HEIGHT */
+        /* VERTICAL ROTATED 90 DEG CELLS (FAALİYET & ETKİLENEN) - IN-FLOW, CHROMIUM PRINT-SAFE */
         .c-vcol {
-            padding: 0 !important;
+            padding: 2px 1px !important;
             text-align: center;
             vertical-align: middle;
             background: #ffffff;
-            position: relative;
         }
         .v-text-wrap {
-            position: absolute;
-            top: 2px;
-            bottom: 2px;
-            left: 1px;
-            right: 1px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            display: block;
+            width: 100%;
+            max-height: 42px;
             overflow: hidden;
+            text-align: center;
+            margin: 0 auto;
         }
         .v-text {
             writing-mode: vertical-rl;
@@ -859,13 +855,13 @@ app.get('/api/companies/:id/reports/risk-assessment', (req, res) => {
             font-size: 8.2px;
             font-weight: 700;
             color: #000000;
-            display: block;
+            display: inline-block;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-height: 100%;
+            max-height: 42px;
             line-height: 1;
-            margin: 0 auto;
+            vertical-align: middle;
             letter-spacing: 0.1px;
         }
         .v-text-head {
@@ -909,11 +905,11 @@ app.get('/api/companies/:id/reports/risk-assessment', (req, res) => {
         .tag-bad { display: inline-block; background: #fee2e2; color: #991b1b; padding: 0.5px 3px; border-radius: 2px; font-weight: 800; font-size: 7.2px; border: 0.5px solid #f87171; }
         .tag-ok { display: inline-block; background: #dcfce7; color: #166534; padding: 0.5px 3px; border-radius: 2px; font-weight: 800; font-size: 7.2px; border: 0.5px solid #4ade80; }
 
-        /* 7, 9, 12. PUANLAMA MATRIX CELLS */
+        /* 7, 9, 12. PUANLAMA MATRIX CELLS (NO FLEX INSIDE TD - CHROMIUM PRINT-SAFE) */
         .c-matrix { vertical-align: middle; padding: 1px 0 !important; text-align: center; background: #ffffff; }
-        .m-box-compact { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1px 0; margin: 0 auto; width: 100%; }
+        .m-box-compact { display: block; text-align: center; padding: 1px 0; margin: 0 auto; width: 100%; }
         .m-calc-xs { font-size: 6.5px; color: #000000; font-weight: 700; line-height: 1; white-space: nowrap; }
-        .m-badge-xs { font-size: 8.8px; font-weight: 900; line-height: 12px; height: 12px; width: 20px; border-radius: 2px; margin: 1px auto; text-align: center; display: flex; align-items: center; justify-content: center; }
+        .m-badge-xs { display: inline-block; text-align: center; font-size: 8.8px; font-weight: 900; line-height: 12px; height: 13px; min-width: 20px; padding: 0 2px; border-radius: 2px; margin: 1px auto; }
         .m-lvl-xs { font-size: 5.6px; font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: -0.2px; white-space: nowrap; color: #000000; }
 
         .b-yellow { background: #fef08a !important; color: #854d0e !important; border: 1px solid #eab308; }
@@ -1043,7 +1039,7 @@ app.get('/api/companies/:id/reports/risk-assessment', (req, res) => {
                 border: none !important;
                 width: 100% !important;
                 height: 196mm !important;
-                max-height: none !important;
+                max-height: 196mm !important;
                 min-height: 196mm !important;
                 box-sizing: border-box !important;
                 page-break-before: auto !important;
@@ -1051,14 +1047,19 @@ app.get('/api/companies/:id/reports/risk-assessment', (req, res) => {
                 break-after: page !important;
                 page-break-inside: avoid !important;
                 break-inside: avoid !important;
-                overflow: visible !important;
+                overflow: hidden !important;
                 display: flex !important;
                 flex-direction: column !important;
                 justify-content: flex-start !important;
             }
             .rd-table-wrap {
                 flex: 1 1 auto !important;
-                overflow: visible !important;
+                min-height: 0 !important;
+                overflow: hidden !important;
+            }
+            .rd-table tr.r-row {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
             .adep-page-landscape {
                 page: landscape_page !important;
@@ -1182,16 +1183,23 @@ app.get('/api/companies/:id/reports/risk-assessment', (req, res) => {
             });
             if (allRows.length === 0) return;
 
+            // Clamp vertical text cells during measurement so rotated text NEVER inflates natural row height
+            allRows.forEach(tr => {
+                tr.querySelectorAll('.v-text-wrap, .v-text').forEach(el => {
+                    el.style.maxHeight = '1px';
+                });
+            });
+
             // Measure exact print-safe budget on the first sheet
-            // Print sheet is 198mm (~748px) minus 8mm padding (~30px) = 718px inner height
+            // Print sheet is 196mm (~741px) minus safe vertical buffer = 720px inner height
             const templateSheet = sheets[0];
             const theadH = (templateSheet.querySelector('.rd-table thead')?.offsetHeight) || 126;
             const sigH = (templateSheet.querySelector('.sig-table')?.offsetHeight) || 48;
             const footH = (templateSheet.querySelector('.legal-foot')?.offsetHeight) || 14;
-            const printInnerH = 710; // 210mm - 12mm vertical margins (~748px) minus safe buffer so sig/footer never clip
-            const maxTbodyH = Math.max(460, printInnerH - theadH - sigH - footH - 8);
+            const printInnerH = 720;
+            const maxTbodyH = Math.max(440, printInnerH - theadH - sigH - footH - 12);
 
-            // Measure every row's natural rendered height while still in DOM
+            // Measure every row's natural rendered height while still in DOM (without vertical text inflation)
             const rowHeights = allRows.map(tr => Math.ceil(tr.getBoundingClientRect().height || tr.offsetHeight || 46));
 
             // Pack rows into fresh pages strictly within maxTbodyH
@@ -1221,6 +1229,7 @@ app.get('/api/companies/:id/reports/risk-assessment', (req, res) => {
 
             const frag = document.createDocumentFragment();
             const totalP = pages.length;
+            const builtSheets = [];
             pages.forEach((rowsArr, idx) => {
                 const sh = templateClone.cloneNode(true);
                 const tb = sh.querySelector('.rd-table tbody');
@@ -1229,10 +1238,21 @@ app.get('/api/companies/:id/reports/risk-assessment', (req, res) => {
                 if (footSpans.length >= 2) {
                     footSpans[1].textContent = 'Sayfa: ' + (idx + 1) + ' / ' + totalP;
                 }
+                builtSheets.push(sh);
                 frag.appendChild(sh);
             });
             anchor.parentNode.insertBefore(frag, anchor);
             anchor.remove();
+
+            // Expand each vertical cell's max-height to fit its row's exact measured height minus padding
+            builtSheets.forEach(sh => {
+                sh.querySelectorAll('tr.r-row').forEach(tr => {
+                    const h = Math.max(36, Math.floor(tr.getBoundingClientRect().height) - 6);
+                    tr.querySelectorAll('.v-text-wrap, .v-text').forEach(el => {
+                        el.style.maxHeight = h + 'px';
+                    });
+                });
+            });
         })();
 
         document.title = '';
