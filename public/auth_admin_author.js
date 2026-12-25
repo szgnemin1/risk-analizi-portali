@@ -533,6 +533,11 @@
         window.open(`/api/author/template?token=${encodeURIComponent(tok)}`, '_blank');
     }
 
+    function downloadActiveLibraryExcel() {
+        const tok = localStorage.getItem('isg_auth_token') || '';
+        window.open(`/api/author/export-library?token=${encodeURIComponent(tok)}`, '_blank');
+    }
+
     async function uploadAuthorBulkFile() {
         const input = document.getElementById('authorBulkFileInput');
         const resultBox = document.getElementById('authorBulkResultBox');
@@ -727,6 +732,7 @@
     window.rejectPendingRisk = rejectPendingRisk;
     window.authorAddDirectLibraryItem = authorAddDirectLibraryItem;
     window.downloadAuthorExcelTemplate = downloadAuthorExcelTemplate;
+    window.downloadActiveLibraryExcel = downloadActiveLibraryExcel;
     window.uploadAuthorBulkFile = uploadAuthorBulkFile;
 
     // Boot auth check on DOM ready

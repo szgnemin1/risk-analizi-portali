@@ -517,9 +517,14 @@
                             </h3>
                             <p class="text-[11px] text-slate-500 mt-0.5">GitHub reposunda hiçbir veri tutulmaz. Veritabanınızı (.db) veya İSG-KATİP firma listenizi (.xlsx) doğrudan bu bölümden indirip sunucuya yükleyebilirsiniz.</p>
                         </div>
-                        <button type="button" onclick="loadAdminDataStatus()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg text-[11px] font-bold text-slate-700">
-                            <i class="fa-solid fa-rotate mr-1"></i> Durumu Yenile
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="downloadActiveLibraryExcel()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-file-excel"></i> Aktif Maddeleri Excel İndir (.xlsx)
+                            </button>
+                            <button type="button" onclick="loadAdminDataStatus()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg text-[11px] font-bold text-slate-700">
+                                <i class="fa-solid fa-rotate mr-1"></i> Durumu Yenile
+                            </button>
+                        </div>
                     </div>
 
                     <div id="adminDataCountsGrid" class="grid grid-cols-2 md:grid-cols-5 gap-2 text-center text-xs">
@@ -629,18 +634,24 @@
                 </div>
 
                 <!-- Author Sub-Tabs -->
-                <div class="flex items-center flex-wrap gap-2">
-                    <button id="authorSubBtn-pending" onclick="switchAuthorSubTab('pending')" class="px-4 py-2 rounded-xl text-xs font-black bg-amber-600 text-white shadow-sm flex items-center gap-1.5 transition">
-                        <i class="fa-solid fa-clock-rotate-left"></i> <span>Onay Bekleyen Özel Maddeler</span>
-                    </button>
-                    <button id="authorSubBtn-add" onclick="switchAuthorSubTab('add')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 flex items-center gap-1.5 transition">
-                        <i class="fa-solid fa-plus-circle"></i> <span>Kütüphaneye Tekli Madde Yaz</span>
-                    </button>
-                    <button id="authorSubBtn-bulk" onclick="switchAuthorSubTab('bulk')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 flex items-center gap-1.5 transition">
-                        <i class="fa-solid fa-file-excel"></i> <span>Excel / CSV ile Toplu Madde Ekle</span>
-                    </button>
-                    <button id="authorSubBtn-packages" onclick="switchAuthorSubTab('packages')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 flex items-center gap-1.5 transition">
-                        <i class="fa-solid fa-boxes-stacked"></i> <span>Hazır Sektör Paketleri</span>
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div class="flex items-center flex-wrap gap-2">
+                        <button id="authorSubBtn-pending" onclick="switchAuthorSubTab('pending')" class="px-4 py-2 rounded-xl text-xs font-black bg-amber-600 text-white shadow-sm flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-clock-rotate-left"></i> <span>Onay Bekleyen Özel Maddeler</span>
+                        </button>
+                        <button id="authorSubBtn-add" onclick="switchAuthorSubTab('add')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-plus-circle"></i> <span>Kütüphaneye Tekli Madde Yaz</span>
+                        </button>
+                        <button id="authorSubBtn-bulk" onclick="switchAuthorSubTab('bulk')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-file-excel"></i> <span>Excel / CSV ile Toplu Madde Ekle</span>
+                        </button>
+                        <button id="authorSubBtn-packages" onclick="switchAuthorSubTab('packages')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-boxes-stacked"></i> <span>Hazır Sektör Paketleri</span>
+                        </button>
+                    </div>
+                    <button type="button" onclick="downloadActiveLibraryExcel()" class="px-4 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5 transition" title="Kütüphanedeki tüm aktif onaylı risk maddelerini Excel (.xlsx) olarak indir">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>Aktif Maddeleri Excel İndir</span>
                     </button>
                 </div>
 
@@ -764,10 +775,16 @@
                             <p class="text-xs text-emerald-800 leading-relaxed">
                                 Hazır sütun başlıkları ve 2 örnek risk maddesi içeren resmi şablonu indirin. Kendi maddelerinizi 2. satırdan itibaren alt alta doldurun (Skor, öncelik, seviye ve termin otomatik hesaplanır).
                             </p>
-                            <button type="button" onclick="downloadAuthorExcelTemplate()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-md transition inline-flex items-center gap-2">
-                                <i class="fa-solid fa-download"></i>
-                                <span>Örnek Excel Şablonunu İndir (.xlsx)</span>
-                            </button>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="downloadAuthorExcelTemplate()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-md transition inline-flex items-center gap-2">
+                                    <i class="fa-solid fa-download"></i>
+                                    <span>Örnek Excel Şablonunu İndir (.xlsx)</span>
+                                </button>
+                                <button type="button" onclick="downloadActiveLibraryExcel()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-black shadow-md transition inline-flex items-center gap-2" title="Kütüphanedeki tüm aktif maddeleri toplu Excel olarak indir (toplu yükleme şablonuyla uyumlu)">
+                                    <i class="fa-solid fa-file-excel text-emerald-400"></i>
+                                    <span>Mevcut Aktif Maddeleri İndir (.xlsx)</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div class="p-5 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3">

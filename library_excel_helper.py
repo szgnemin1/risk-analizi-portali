@@ -3,6 +3,8 @@ import sys
 import json
 import csv
 import os
+import sqlite3
+import datetime
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 if hasattr(sys.stderr, 'reconfigure'):
@@ -25,6 +27,13 @@ HEADERS = [
     "Hedef Şiddet (1-5)",
     "Sorumlu",
     "Termin"
+]
+
+EXPORT_HEADERS = HEADERS + [
+    "Mevcut Skor",
+    "Mevcut Seviye",
+    "Hedef Skor",
+    "Hedef Seviye"
 ]
 
 SAMPLE_ROWS = [
@@ -213,6 +222,88 @@ def parse_file(in_path):
     print(json.dumps({"success": True, "items": items, "skipped_invalid": skipped_empty}, ensure_ascii=False))
 
 
+def export_library(out_path, db_path):
+    abs_db = os.path.abspath(db_path).replace("\\", "/")
+    con = sqlite3.connect(f"file:{abs_db}?mode=ro", uri=True)
+    try:
+        cur = con.cursor()
+        rows = cur.execute(
+            """
+            SELECT
+                activity,
+                COALESCE(NULLIF(sub_activity, ''), activity),
+                danger,
+                risk_effect,
+                consequence,
+                affected,
+                existing_measure,
+                initial_prob,
+                initial_sev,
+                recommended_measures,
+                target_prob,
+                target_sev,
+                responsible,
+                deadline,
+                initial_score,
+                initial_level,
+                target_score,
+                target_level
+            FROM risk_library
+            ORDER BY activity COLLATE NOCASE ASC,
+                     COALESCE(sub_activity, activity) COLLATE NOCASE ASC,
+                     id ASC
+            """
+        ).fetchall()
+        act_count = cur.execute("SELECT COUNT(DISTINCT activity) FROM risk_library").fetchone()[0]
+    finally:
+        con.close()
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Aktif Risk Kutuphanesi"
+
+    header_fill = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
+    header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    ws.append(EXPORT_HEADERS)
+    for col_idx in range(1, len(EXPORT_HEADERS) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    ws.row_dimensions[1].height = 28
+
+    for row in rows:
+        ws.append([("" if v is None else v) for v in row])
+
+    col_widths = [24, 24, 36, 32, 24, 18, 22, 13, 13, 48, 16, 16, 26, 22, 13, 16, 13, 16]
+    for idx, width in enumerate(col_widths, start=1):
+        col_letter = openpyxl.utils.get_column_letter(idx)
+        ws.column_dimensions[col_letter].width = width
+
+    ws.freeze_panes = "A2"
+    last_row = max(1, len(rows) + 1)
+    ws.auto_filter.ref = f"A1:{openpyxl.utils.get_column_letter(len(EXPORT_HEADERS))}{last_row}"
+
+    ws_info = wb.create_sheet("Ozet")
+    now_str = datetime.datetime.now().strftime("%d.%m.%Y %H:%M")
+    summary_rows = [
+        ["AKTİF RİSK KÜTÜPHANESİ DIŞA AKTARIM ÖZETİ", ""],
+        ["Dışa Aktarım Tarihi", now_str],
+        ["Toplam Aktif Madde Sayısı", len(rows)],
+        ["Farklı Faaliyet Alanı Sayısı", act_count],
+        ["Uyumluluk Notu", "İlk 14 sütun toplu yükleme şablonuyla birebir uyumludur; ek 4 sütun (skor/seviye) salt bilgilendirme amaçlıdır."],
+    ]
+    for r_i, item in enumerate(summary_rows, start=1):
+        ws_info.append(item)
+        ws_info.cell(row=r_i, column=1).font = Font(name="Calibri", size=12 if r_i == 1 else 10, bold=True)
+        ws_info.cell(row=r_i, column=2).font = Font(name="Calibri", size=10)
+    ws_info.column_dimensions["A"].width = 34
+    ws_info.column_dimensions["B"].width = 76
+
+    wb.save(out_path)
+    print(json.dumps({"success": True, "path": out_path, "count": len(rows)}, ensure_ascii=False))
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 3:
         print(json.dumps({"success": False, "error": "Eksik argüman"}))
@@ -224,6 +315,11 @@ if __name__ == "__main__":
             create_template(target)
         elif mode == "--parse":
             parse_file(target)
+        elif mode == "--export":
+            if len(sys.argv) < 4:
+                print(json.dumps({"success": False, "error": "Veritabanı yolu eksik"}))
+                sys.exit(1)
+            export_library(target, sys.argv[3])
         else:
             print(json.dumps({"success": False, "error": f"Bilinmeyen mod: {mode}"}))
             sys.exit(1)

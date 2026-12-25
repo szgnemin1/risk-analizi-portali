@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { execFileSync } = require('child_process');
+const { execFile, execFileSync } = require('child_process');
 const { PYTHON_BIN } = require('./lib/runtime');
 const {
     registerOfficeFeatureRoutes,
@@ -638,6 +638,32 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
                 : err.message;
             res.status(500).json({ error: 'Şablon oluşturulamadı: ' + msg });
         }
+    });
+
+    // Export ALL Active Risk Library Items to Excel (.xlsx) (Author & Admin, READ-ONLY)
+    app.get('/api/author/export-library', requireRole('author', 'admin'), (req, res) => {
+        const tmpFile = path.join(os.tmpdir(), `aktif_risk_kutuphanesi_${Date.now()}.xlsx`);
+        const helperPath = path.join(__dirname, 'library_excel_helper.py');
+        const dbFilePath = (db && db.name) ? db.name : path.join(__dirname, 'isg_database.db');
+        const todayStr = new Date().toISOString().slice(0, 10);
+
+        execFile(
+            PYTHON_BIN,
+            [helperPath, '--export', tmpFile, dbFilePath],
+            { timeout: 60000, maxBuffer: 20 * 1024 * 1024, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } },
+            (err) => {
+                if (err || !fs.existsSync(tmpFile)) {
+                    try { fs.unlinkSync(tmpFile); } catch (_) {}
+                    const msg = err && err.code === 'ENOENT'
+                        ? 'Python 3 bulunamadı. Sunucuda Python 3 kurup "Add Python to PATH" seçeneğini işaretleyin (veya .env dosyasına PYTHON_BIN=C:\\...\\python.exe ekleyin).'
+                        : (err ? err.message : 'Excel dosyası üretilemedi.');
+                    return res.status(500).json({ error: 'Aktif maddeler dışa aktarılamadı: ' + msg });
+                }
+                res.download(tmpFile, `Aktif_Risk_Kutuphanesi_${todayStr}.xlsx`, () => {
+                    try { fs.unlinkSync(tmpFile); } catch (_) {}
+                });
+            }
+        );
     });
 
     // Bulk Import Excel/CSV into Risk Library (ONLY Author)
