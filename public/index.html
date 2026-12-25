@@ -5166,13 +5166,13 @@
             if (sub === 'active') {
                 document.getElementById('riskSubTab-active').classList.remove('hidden');
                 document.getElementById('riskSubTab-library').classList.add('hidden');
-                document.getElementById('subtab-active-btn').className = 'flex-1 py-3 px-4 rounded-xl text-sm font-extrabold transition bg-indigo-600 text-white shadow-sm flex items-center justify-center gap-2';
-                document.getElementById('subtab-library-btn').className = 'flex-1 py-3 px-4 rounded-xl text-sm font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center gap-2';
+                document.getElementById('subtab-active-btn').className = 'flex-1 py-2 px-3 rounded-lg text-xs font-extrabold transition bg-indigo-600 text-white shadow-sm flex items-center justify-center gap-2';
+                document.getElementById('subtab-library-btn').className = 'flex-1 py-2 px-3 rounded-lg text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center gap-2';
             } else {
                 document.getElementById('riskSubTab-active').classList.add('hidden');
                 document.getElementById('riskSubTab-library').classList.remove('hidden');
-                document.getElementById('subtab-library-btn').className = 'flex-1 py-3 px-4 rounded-xl text-sm font-extrabold transition bg-emerald-600 text-white shadow-sm flex items-center justify-center gap-2';
-                document.getElementById('subtab-active-btn').className = 'flex-1 py-3 px-4 rounded-xl text-sm font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center gap-2';
+                document.getElementById('subtab-library-btn').className = 'flex-1 py-2 px-3 rounded-lg text-xs font-extrabold transition bg-emerald-600 text-white shadow-sm flex items-center justify-center gap-2';
+                document.getElementById('subtab-active-btn').className = 'flex-1 py-2 px-3 rounded-lg text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center gap-2';
                 applyLibraryViewModeUI();
                 searchLibraryRisks(1);
             }
