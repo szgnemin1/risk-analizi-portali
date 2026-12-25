@@ -2616,7 +2616,13 @@
                                     <input type="text" id="annCompanyName" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold" placeholder="Örn: ABC LOJİSTİK A.Ş." />
                                 </div>
                                 <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">SGK Sicil No</label><input type="text" id="annSgkNo" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs" /></div>
-                                <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">NACE Kodu</label><input type="text" id="annNace" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs" /></div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-0.5">NACE Kodu (Canlı Arama)</label>
+                                    <div class="relative">
+                                        <input type="text" id="annNace" oninput="onAnnNaceInput(this.value)" placeholder="Örn: 41.00.02 veya faaliyet..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold" />
+                                        <div id="annNaceDropdown" class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto z-50 hidden"></div>
+                                    </div>
+                                </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Tehlike Sınıfı</label>
                                     <select id="annHazardClass" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold">
@@ -5886,79 +5892,48 @@
             await loadRiskStats();
         }
 
-        // NACE Live Search
-        let debounceTimer = null;
-        function onNaceInput(val) {
-            clearTimeout(debounceTimer);
-            if (!val || val.length < 2) {
-                document.getElementById('naceDropdown').classList.add('hidden');
-                return;
-            }
-            debounceTimer = setTimeout(async () => {
-                const res = await fetch(`${API}/nace?q=${encodeURIComponent(val)}&limit=10`);
-                const list = await res.json();
-                const drop = document.getElementById('naceDropdown');
-                drop.innerHTML = '';
-                list.forEach(item => {
-                    const div = document.createElement('div');
-                    div.className = 'p-2.5 hover:bg-indigo-50 cursor-pointer border-b border-slate-100 flex justify-between items-center text-xs';
-                    div.innerHTML = `
-                        <div>
-                            <span class="font-bold text-slate-900 font-mono">${item.code}</span>
-                            <span class="text-slate-600 block line-clamp-1">${item.description}</span>
-                        </div>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${item.hazard_class.includes('Çok') ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">${item.hazard_class || 'Belirsiz'}</span>
-                    `;
-                    div.onclick = () => {
-                        document.getElementById('compFormNace').value = item.code;
-                        if (item.hazard_class) {
-                            document.getElementById('compFormHazard').value = item.hazard_class;
-                        }
-                        drop.classList.add('hidden');
-                    };
-                    drop.appendChild(div);
-                });
-                drop.classList.remove('hidden');
-            }, 250);
-        }
-
-        // Ana Bilgi NACE Live Search & Auto Activity/Hazard Filler
-        let debounceAbNace = null;
-        function onAbNaceInput(val) {
-            clearTimeout(debounceAbNace);
-            if (!val || val.length < 2) {
-                const drop = document.getElementById('abNaceDropdown');
+        // Unified NACE Live Search Helper (single source: GET /api/nace -> lib/nace_service.js)
+        const _naceDebounceTimers = {};
+        function bindNaceLiveSearch(val, { dropdownId, onSelect, autoApplyExact = false }) {
+            clearTimeout(_naceDebounceTimers[dropdownId]);
+            const drop = document.getElementById(dropdownId);
+            if (!val || String(val).trim().length < 2) {
                 if (drop) drop.classList.add('hidden');
                 return;
             }
-            const clean = val.trim();
-            debounceAbNace = setTimeout(async () => {
+            const clean = String(val).trim();
+            _naceDebounceTimers[dropdownId] = setTimeout(async () => {
                 try {
                     const res = await fetch(`${API}/nace?q=${encodeURIComponent(clean)}&limit=10`);
                     const list = await res.json();
-                    const drop = document.getElementById('abNaceDropdown');
                     if (!drop) return;
                     drop.innerHTML = '';
 
-                    // Tam kod eşleşmesi varsa otomatik uygula
-                    const exactMatch = list.find(item => item.code.replace(/[\.\s]/g, '') === clean.replace(/[\.\s]/g, ''));
-                    if (exactMatch) {
-                        applyNaceSelectionToAnaBilgi(exactMatch);
+                    if (autoApplyExact && Array.isArray(list)) {
+                        const cleanDigits = clean.replace(/[\.\s]/g, '');
+                        const exactMatch = list.find(item => String(item.code || '').replace(/[\.\s]/g, '') === cleanDigits);
+                        if (exactMatch && typeof onSelect === 'function') {
+                            onSelect(exactMatch, true);
+                        }
                     }
 
-                    if (list.length > 0) {
+                    if (Array.isArray(list) && list.length > 0) {
                         list.forEach(item => {
+                            const haz = item.hazard_class || '';
+                            const hazBadgeClass = haz.includes('Çok')
+                                ? 'bg-red-100 text-red-700'
+                                : (haz === 'Tehlikeli' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
                             const div = document.createElement('div');
                             div.className = 'p-2.5 hover:bg-indigo-50 cursor-pointer border-b border-slate-100 flex justify-between items-center text-xs';
                             div.innerHTML = `
                                 <div>
-                                    <span class="font-bold text-slate-900 font-mono">${item.code}</span>
-                                    <span class="text-slate-600 block line-clamp-1">${item.description}</span>
+                                    <span class="font-bold text-slate-900 font-mono">${escapeHtml(item.code)}</span>
+                                    <span class="text-slate-600 block line-clamp-1">${escapeHtml(item.description)}</span>
                                 </div>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${item.hazard_class && item.hazard_class.includes('Çok') ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">${item.hazard_class || 'Belirsiz'}</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${hazBadgeClass}">${escapeHtml(haz || 'Belirsiz')}</span>
                             `;
                             div.onclick = () => {
-                                applyNaceSelectionToAnaBilgi(item);
+                                if (typeof onSelect === 'function') onSelect(item, false);
                                 drop.classList.add('hidden');
                             };
                             drop.appendChild(div);
@@ -5967,8 +5942,45 @@
                     } else {
                         drop.classList.add('hidden');
                     }
-                } catch(e) { console.error('NACE lookup error:', e); }
+                } catch (e) {
+                    console.error('NACE lookup error:', e);
+                }
             }, 250);
+        }
+
+        function onNaceInput(val) {
+            bindNaceLiveSearch(val, {
+                dropdownId: 'naceDropdown',
+                onSelect: (item) => {
+                    document.getElementById('compFormNace').value = item.code;
+                    if (item.hazard_class) {
+                        document.getElementById('compFormHazard').value = item.hazard_class;
+                    }
+                }
+            });
+        }
+
+        function onAbNaceInput(val) {
+            bindNaceLiveSearch(val, {
+                dropdownId: 'abNaceDropdown',
+                autoApplyExact: true,
+                onSelect: (item) => applyNaceSelectionToAnaBilgi(item)
+            });
+        }
+
+        function onAnnNaceInput(val) {
+            bindNaceLiveSearch(val, {
+                dropdownId: 'annNaceDropdown',
+                autoApplyExact: true,
+                onSelect: (item) => {
+                    const el = document.getElementById('annNace');
+                    if (el) el.value = item.code;
+                    const hazSel = document.getElementById('annHazardClass');
+                    if (hazSel && ['Az Tehlikeli', 'Tehlikeli', 'Çok Tehlikeli'].includes(item.hazard_class)) {
+                        hazSel.value = item.hazard_class;
+                    }
+                }
+            });
         }
 
         function applyNaceSelectionToAnaBilgi(item) {
@@ -5996,10 +6008,17 @@
         }
 
         document.addEventListener('click', (e) => {
-            if (!e.target.closest('#abNace') && !e.target.closest('#abNaceDropdown')) {
-                const drop = document.getElementById('abNaceDropdown');
-                if (drop) drop.classList.add('hidden');
-            }
+            const pairs = [
+                ['#abNace', '#abNaceDropdown'],
+                ['#compFormNace', '#naceDropdown'],
+                ['#annNace', '#annNaceDropdown']
+            ];
+            pairs.forEach(([inputSel, dropSel]) => {
+                if (!e.target.closest(inputSel) && !e.target.closest(dropSel)) {
+                    const drop = document.querySelector(dropSel);
+                    if (drop) drop.classList.add('hidden');
+                }
+            });
         });
 
         // Company Modals (Excel Sheet 10 Sync & Live Formulas)

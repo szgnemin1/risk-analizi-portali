@@ -1,14 +1,43 @@
 # Copyright (c) 2026 Mehmet Emin Sezgin (szgn_emin) <m.e.sezgin04@gmail.com>. Lisans: PolyForm Noncommercial 1.0.0 — Kaynak kod açıktır; yazılı izin olmadan satılamaz, ticari amaçla kullanılamaz veya ücretli bir sisteme dahil edilemez.
 """İSG-KATİP 'Hizmet Sözleşme Süreçleri' Excel'ini firma listesine çevirir (JSON stdout)."""
-import sys, json, warnings
+import os, sys, json, warnings
 warnings.filterwarnings('ignore')
 import openpyxl
+
+
+def _load_canonical_nace_map():
+    seed_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'nace_codes.json')
+    if not os.path.exists(seed_path):
+        return {}
+    try:
+        with open(seed_path, 'r', encoding='utf-8') as f:
+            records = json.load(f)
+        out = {}
+        for r in records:
+            code = str(r.get('code') or '').strip()
+            digits = ''.join(ch for ch in code if ch.isdigit())
+            if len(digits) == 6 and (digits not in out or r.get('is_leaf')):
+                out[digits] = {
+                    'code': code,
+                    'description': str(r.get('description') or '').strip(),
+                    'hazard_class': str(r.get('hazard_class') or '').strip(),
+                }
+        return out
+    except Exception:
+        return {}
+
+
+_NACE_MAP = _load_canonical_nace_map()
 
 
 def nace_from_sgk(sgk):
     s = ''.join(ch for ch in str(sgk or '') if ch.isdigit())
     if len(s) < 7:
         return ''
+    digits6 = s[1:7]
+    hit = _NACE_MAP.get(digits6)
+    if hit:
+        return hit['code']
     return f"{s[1:3]}.{s[3:5]}.{s[5:7]}"
 
 
@@ -33,12 +62,18 @@ def main(path):
         if status and 'Devam' not in status:
             continue
         key = sgk or name
+        nace_code = nace_from_sgk(sgk)
+        haz_raw = str(g(r, 'Hizmet Alan İşyeri Tehlike Sınıfı') or '').strip()
+        if not haz_raw and nace_code:
+            hit = _NACE_MAP.get(''.join(ch for ch in nace_code if ch.isdigit()))
+            if hit:
+                haz_raw = hit['hazard_class']
         f = firms.setdefault(key, {
             'company_name': name,
             'sgk_sicil_no': sgk,
-            'nace_code': nace_from_sgk(sgk),
+            'nace_code': nace_code,
             'city': str(g(r, 'Hizmet Alan İşyeri İli') or '').strip(),
-            'hazard_class': str(g(r, 'Hizmet Alan İşyeri Tehlike Sınıfı') or '').strip(),
+            'hazard_class': haz_raw,
             'emp_total': 0,
             'igu_name': '', 'igu_cert_no': '',
             'ih_name': '', 'ih_cert_no': '',

@@ -12,6 +12,53 @@ import re
 import json
 import sqlite3
 
+def _normalize_hazard_class(val):
+    clean = str(val or "").replace("*", "").strip()
+    if not clean:
+        return ""
+    low = clean.lower().replace("ı", "i").replace("i\u0307", "i")
+    if low == "az tehlikeli":
+        return "Az Tehlikeli"
+    if low == "tehlikeli":
+        return "Tehlikeli"
+    if low in ("cok tehlikeli", "çok tehlikeli"):
+        return "Çok Tehlikeli"
+    return ""
+
+
+def _load_seed_nace_candidates(nace_prefix):
+    seed_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "nace_codes.json")
+    if not os.path.exists(seed_path):
+        return []
+    try:
+        with open(seed_path, "r", encoding="utf-8") as f:
+            records = json.load(f)
+        leaf_matches = [
+            {
+                "code": str(r.get("code", "")).strip(),
+                "description": str(r.get("description", "")).strip(),
+                "hazard_class": _normalize_hazard_class(r.get("hazard_class"))
+            }
+            for r in records
+            if str(r.get("code", "")).startswith(nace_prefix) and r.get("is_leaf")
+        ]
+        if leaf_matches:
+            return sorted(leaf_matches, key=lambda x: x["code"])
+        all_matches = [
+            {
+                "code": str(r.get("code", "")).strip(),
+                "description": str(r.get("description", "")).strip(),
+                "hazard_class": _normalize_hazard_class(r.get("hazard_class"))
+            }
+            for r in records
+            if str(r.get("code", "")).startswith(nace_prefix)
+        ]
+        return sorted(all_matches, key=lambda x: x["code"])
+    except Exception as e:
+        sys.stderr.write(f"NACE seed fallback error: {e}\n")
+        return []
+
+
 def find_best_nace(company_name, sgk_no, db_path):
     if not sgk_no or len(sgk_no) < 6:
         return None, []
@@ -38,10 +85,20 @@ def find_best_nace(company_name, sgk_no, db_path):
                 ORDER BY code
             """, (f"{nace_prefix}%",)).fetchall()
             
-        cand_list = [{"code": c[0], "description": c[1], "hazard_class": c[2]} for c in candidates]
+        cand_list = [
+            {
+                "code": c[0],
+                "description": c[1],
+                "hazard_class": _normalize_hazard_class(c[2])
+            }
+            for c in candidates
+        ]
         conn.close()
     except Exception as e:
         sys.stderr.write(f"NACE lookup error: {e}\n")
+
+    if not cand_list:
+        cand_list = _load_seed_nace_candidates(nace_prefix)
         
     # Keyword scoring
     words = [w.lower() for w in re.split(r'[\s,.-]+', company_name) if len(w) > 3]

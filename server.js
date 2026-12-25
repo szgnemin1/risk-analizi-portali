@@ -24,6 +24,7 @@ const app = express();
 const PORT = process.env.PORT || 8000;
 
 const runtime = require('./lib/runtime');
+const naceService = require('./lib/nace_service');
 const { db, DB_PATH, reloadDbFromFile } = require('./lib/db_bootstrap');
 const { normalizeTr, safeAsciiFilename, calculateLegalQuotas } = runtime;
 const { registerDataTransferRoutes } = require('./routes/data_transfer_routes');
@@ -115,44 +116,29 @@ app.get('/api/stats', (req, res) => {
 
 
 
-// 2. NACE
+// 2. NACE (Single Source: nace_codes + data/nace_codes.json via lib/nace_service.js)
 
 app.get('/api/nace', (req, res) => {
-
     try {
-
         const q = (req.query.q || '').trim();
-
-        const limit = parseInt(req.query.limit) || 20;
-
+        const limit = parseInt(req.query.limit, 10) || 20;
         if (!q) return res.json([]);
-
-
-
-        const rows = db.prepare(`
-
-            SELECT id, code, description, hazard_class, is_leaf
-
-            FROM nace_codes
-
-            WHERE code LIKE ? OR description LIKE ?
-
-            ORDER BY is_leaf DESC, code ASC
-
-            LIMIT ?
-
-        `).all(`%${q}%`, `%${q}%`, limit);
-
-
-
-        res.json(rows);
-
+        res.json(naceService.searchNace(db, q, limit));
     } catch (err) {
-
         res.status(500).json({ error: err.message });
-
     }
+});
 
+app.get('/api/nace/lookup', (req, res) => {
+    try {
+        const code = (req.query.code || '').trim();
+        if (!code) return res.json({ found: false, item: null });
+        const item = naceService.lookupNaceByCode(db, code);
+        if (!item) return res.json({ found: false, item: null });
+        res.json({ found: true, item });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 
@@ -321,14 +307,17 @@ function updateCompanyAllFields(id, b) {
     const defaultOsgbAddress = 'Üçevler Mah.Özkan Sokak No:1 Daire:5';
     const defaultSurroundings = 'Burada mevcut acil durumlar dışında dışarıdan gelebilecek herhangi bir acildurum gerektirecek tehlikeler yoktur.Kayma, takılma, düşme ve trafik kazası için ilk yardımcı personel, acil durum ekibi ile kişiye olay yerinde müdahalede bulunmalı.aynı zamanda ileri tıbbi müdahale ve tedavi için 112 sağlık ekipleri ile iletişime geçilmelidir.';
 
-    // NACE kodundan otomatik Faaliyet Alanı türetme
+    // NACE kodundan otomatik Faaliyet Alanı ve standart kod türetme (tek kaynak)
     let workplaceType = (b.workplace_type || '').trim();
-    if (!workplaceType && b.nace_code) {
+    let normalizedNaceCode = b.nace_code || '';
+    if (b.nace_code) {
         try {
-            const cleanNace = b.nace_code.trim();
-            const nRow = db.prepare('SELECT description FROM nace_codes WHERE code = ? LIMIT 1').get(cleanNace);
-            if (nRow && nRow.description) {
-                workplaceType = nRow.description;
+            const nRow = naceService.lookupNaceByCode(db, b.nace_code);
+            if (nRow) {
+                normalizedNaceCode = nRow.code;
+                if (!workplaceType && nRow.description) {
+                    workplaceType = nRow.description;
+                }
             }
         } catch (e) {
             console.error('NACE lookup in updateCompanyAllFields error:', e);
@@ -361,7 +350,7 @@ function updateCompanyAllFields(id, b) {
             risk_reasons=?
         WHERE id=?
     `).run(
-        b.name || '', b.sgk_sicil_no || '', b.tax_office || '', b.tax_no || '', b.nace_code || '', b.hazard_class || 'Çok Tehlikeli',
+        b.name || '', b.sgk_sicil_no || '', b.tax_office || '', b.tax_no || '', normalizedNaceCode || '', b.hazard_class || 'Çok Tehlikeli',
         workplaceType || '', b.address_merkez || '', b.address_santiye || '', b.phone || '', b.email || '',
         b.employer_name || '', b.isg_katip_approval_date || '',
         b.contract_date || '', b.revision_no || '00', b.revision_date || '', b.revision_01_date || '', b.revision_02_date || '',
