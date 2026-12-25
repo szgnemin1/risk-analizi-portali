@@ -547,6 +547,20 @@
             return alert('Lütfen doldurduğunuz .xlsx veya .csv dosyasını seçiniz.');
         }
         const file = input.files[0];
+        const modeEl = document.querySelector('input[name="authorBulkMode"]:checked');
+        const mode = (modeEl && modeEl.value === 'upsert') ? 'upsert' : 'insert_only';
+
+        if (mode === 'upsert') {
+            const ok = window.confirm(
+                `"${file.name}" dosyası ile MEVCUT MADDELER GÜNCELLENECEK.\n\n` +
+                `• İşlem öncesi otomatik veritabanı yedeği alınır.\n` +
+                `• Kayıt ID (veya Faaliyet + Alt Faaliyet + Tehlike) eşleşen ve değişen maddeler güncellenir.\n` +
+                `• Değişmeyen maddeler atlanır.\n` +
+                `• Kayıt ID'si boş olan satırlar yeni madde olarak eklenir.\n` +
+                `• Hiçbir madde silinmez.\n\nDevam edilsin mi?`
+            );
+            if (!ok) return;
+        }
 
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Yükleniyor ve işleniyor...'; }
         if (resultBox) resultBox.classList.add('hidden');
@@ -562,18 +576,28 @@
             const res = await fetch('/api/author/bulk-import', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ filename: file.name, base64Data })
+                body: JSON.stringify({ filename: file.name, base64Data, mode })
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Yükleme başarısız');
 
             if (resultBox) {
                 resultBox.className = 'p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-1';
+                const extraRows = data.mode === 'upsert'
+                    ? `
+                        <div>• <strong>Güncellenen Madde:</strong> ${data.updated || 0}</div>
+                        <div>• <strong>Değişiklik Olmayan (Atlanan):</strong> ${data.skipped_unchanged || 0}</div>
+                        <div>• <strong>Eklenen Yeni Madde:</strong> ${data.inserted || 0}</div>
+                        ${data.backup_file ? `<div>• <strong>Otomatik Yedek:</strong> <code>${escapeHtmlSafe(data.backup_file)}</code></div>` : ''}
+                    `
+                    : `
+                        <div>• <strong>Eklenen Yeni Madde:</strong> ${data.inserted || 0}</div>
+                        <div>• <strong>Mükerrer Olduğu İçin Atlanan:</strong> ${data.skipped_duplicate || 0}</div>
+                    `;
                 resultBox.innerHTML = `
-                    <div class="font-black text-sm text-emerald-800"><i class="fa-solid fa-circle-check mr-1"></i> Toplu Yükleme Tamamlandı!</div>
-                    <div>• <strong>Eklenen Yeni Madde:</strong> ${data.inserted}</div>
-                    <div>• <strong>Mükerrer Olduğu İçin Atlanan:</strong> ${data.skipped_duplicate}</div>
-                    <div>• <strong>Eksik Alan Sebebiyle Atlanan:</strong> ${data.skipped_invalid}</div>
+                    <div class="font-black text-sm text-emerald-800"><i class="fa-solid fa-circle-check mr-1"></i> ${data.mode === 'upsert' ? 'Toplu Güncelleme Tamamlandı!' : 'Toplu Yükleme Tamamlandı!'}</div>
+                    ${extraRows}
+                    <div>• <strong>Eksik Alan Sebebiyle Atlanan:</strong> ${data.skipped_invalid || 0}</div>
                     <div>• <strong>Güncel Toplam Kütüphane:</strong> ${(data.total_library || 0).toLocaleString('tr-TR')} madde</div>
                 `;
                 resultBox.classList.remove('hidden');

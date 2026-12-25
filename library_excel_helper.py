@@ -33,7 +33,8 @@ EXPORT_HEADERS = HEADERS + [
     "Mevcut Skor",
     "Mevcut Seviye",
     "Hedef Skor",
-    "Hedef Seviye"
+    "Hedef Seviye",
+    "Kayıt ID (Değiştirmeyin)"
 ]
 
 SAMPLE_ROWS = [
@@ -145,19 +146,86 @@ def _clean_str(val):
     return str(val).strip()
 
 
-def _map_row(row_vals):
+def _parse_record_id(val):
+    if val is None or isinstance(val, bool):
+        return None
+    s = str(val).strip()
+    if not s:
+        return None
+    try:
+        f = float(s.replace(",", "."))
+        n = int(f)
+        if n > 0 and f == n:
+            return n
+    except Exception:
+        pass
+    return None
+
+
+def _detect_id_col(header_row):
+    if not header_row:
+        return None
+    for idx, h in enumerate(header_row):
+        norm = _clean_str(h).lower().replace("ı", "i").replace("i\u0307", "i")
+        if "kayit id" in norm or norm == "id":
+            return idx
+    if len(header_row) >= 19:
+        return 18
+    return None
+
+
+def _parse_int_raw(val):
+    if val is None or isinstance(val, bool):
+        return None
+    s = str(val).strip()
+    if not s:
+        return None
+    try:
+        return int(float(s.replace(",", ".")))
+    except Exception:
+        return None
+
+
+def _map_row(row_vals, id_col_idx=18, raw_mode=False):
     # Pad to 14 columns
     vals = list(row_vals) + [""] * max(0, 14 - len(row_vals))
+    rec_id = None
+    if id_col_idx is not None and id_col_idx < len(row_vals):
+        rec_id = _parse_record_id(row_vals[id_col_idx])
+
     activity = _clean_str(vals[0])
     sub_activity = _clean_str(vals[1]) or activity
     danger = _clean_str(vals[2])
+    measures = _clean_str(vals[9])
+
+    if raw_mode and rec_id is not None:
+        if not activity or not danger:
+            return None
+        return {
+            "id": rec_id,
+            "activity": activity,
+            "sub_activity": sub_activity,
+            "danger": danger,
+            "risk_effect": _clean_str(vals[3]),
+            "consequence": _clean_str(vals[4]),
+            "affected": _clean_str(vals[5]),
+            "existing_measure": _clean_str(vals[6]),
+            "initial_prob": _parse_int_raw(vals[7]),
+            "initial_sev": _parse_int_raw(vals[8]),
+            "recommended_measures": measures,
+            "target_prob": _parse_int_raw(vals[10]),
+            "target_sev": _parse_int_raw(vals[11]),
+            "responsible": _clean_str(vals[12]),
+            "deadline": _clean_str(vals[13]),
+            "raw": True
+        }
+
     risk_effect = _clean_str(vals[3]) or "-"
     consequence = _clean_str(vals[4]) or risk_effect
     affected = _clean_str(vals[5]) or "Çalışanlar"
     existing_measure = _clean_str(vals[6]) or "Yok"
     prob = _clamp_int(vals[7], 3)
     sev = _clamp_int(vals[8], 4)
-    measures = _clean_str(vals[9])
     t_prob = _clamp_int(vals[10], max(1, prob - 2))
     t_sev = _clamp_int(vals[11], sev)
     responsible = _clean_str(vals[12]) or "İşveren Vekili, İş Güvenliği Uzmanı"
@@ -167,6 +235,7 @@ def _map_row(row_vals):
         return None
 
     return {
+        "id": rec_id,
         "activity": activity,
         "sub_activity": sub_activity,
         "danger": danger,
@@ -180,14 +249,16 @@ def _map_row(row_vals):
         "target_prob": t_prob,
         "target_sev": t_sev,
         "responsible": responsible,
-        "deadline": deadline
+        "deadline": deadline,
+        "raw": False
     }
 
 
-def parse_file(in_path):
+def parse_file(in_path, raw_mode=False):
     ext = os.path.splitext(in_path)[1].lower()
     items = []
     skipped_empty = 0
+    id_col_idx = None
 
     if ext == ".csv":
         with open(in_path, "r", encoding="utf-8-sig", newline="") as f:
@@ -197,10 +268,11 @@ def parse_file(in_path):
             reader = csv.reader(f, delimiter=delimiter)
             for idx, row in enumerate(reader):
                 if idx == 0:
+                    id_col_idx = _detect_id_col(row)
                     continue
                 if not any(_clean_str(c) for c in row):
                     continue
-                mapped = _map_row(row)
+                mapped = _map_row(row, id_col_idx=id_col_idx, raw_mode=raw_mode)
                 if mapped:
                     items.append(mapped)
                 else:
@@ -210,10 +282,11 @@ def parse_file(in_path):
         ws = wb.active
         for idx, row in enumerate(ws.iter_rows(values_only=True)):
             if idx == 0:
+                id_col_idx = _detect_id_col(row)
                 continue
             if not any(_clean_str(c) for c in row):
                 continue
-            mapped = _map_row(row)
+            mapped = _map_row(row, id_col_idx=id_col_idx, raw_mode=raw_mode)
             if mapped:
                 items.append(mapped)
             else:
@@ -247,7 +320,8 @@ def export_library(out_path, db_path):
                 initial_score,
                 initial_level,
                 target_score,
-                target_level
+                target_level,
+                id
             FROM risk_library
             ORDER BY activity COLLATE NOCASE ASC,
                      COALESCE(sub_activity, activity) COLLATE NOCASE ASC,
@@ -275,7 +349,7 @@ def export_library(out_path, db_path):
     for row in rows:
         ws.append([("" if v is None else v) for v in row])
 
-    col_widths = [24, 24, 36, 32, 24, 18, 22, 13, 13, 48, 16, 16, 26, 22, 13, 16, 13, 16]
+    col_widths = [24, 24, 36, 32, 24, 18, 22, 13, 13, 48, 16, 16, 26, 22, 13, 16, 13, 16, 18]
     for idx, width in enumerate(col_widths, start=1):
         col_letter = openpyxl.utils.get_column_letter(idx)
         ws.column_dimensions[col_letter].width = width
@@ -291,7 +365,8 @@ def export_library(out_path, db_path):
         ["Dışa Aktarım Tarihi", now_str],
         ["Toplam Aktif Madde Sayısı", len(rows)],
         ["Farklı Faaliyet Alanı Sayısı", act_count],
-        ["Uyumluluk Notu", "İlk 14 sütun toplu yükleme şablonuyla birebir uyumludur; ek 4 sütun (skor/seviye) salt bilgilendirme amaçlıdır."],
+        ["Uyumluluk Notu", "İlk 14 sütun toplu yükleme şablonuyla birebir uyumludur; 15-18. sütunlar (skor/seviye) salt bilgilendirme amaçlıdır ve yüklemede otomatik yeniden hesaplanır."],
+        ["Toplu Güncelleme Notu", "19. sütun (Kayıt ID) mevcut maddeleri güncellemek için kullanılır — DEĞİŞTİRMEYİNİZ. Yeni madde eklemek için en alta yeni satır açıp Kayıt ID sütununu boş bırakınız."],
     ]
     for r_i, item in enumerate(summary_rows, start=1):
         ws_info.append(item)
@@ -314,7 +389,8 @@ if __name__ == "__main__":
         if mode == "--template":
             create_template(target)
         elif mode == "--parse":
-            parse_file(target)
+            raw_flag = "--raw" in sys.argv[3:]
+            parse_file(target, raw_mode=raw_flag)
         elif mode == "--export":
             if len(sys.argv) < 4:
                 print(json.dumps({"success": False, "error": "Veritabanı yolu eksik"}))

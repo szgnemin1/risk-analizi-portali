@@ -793,8 +793,18 @@
                             </div>
                             <h3 class="font-black text-base text-indigo-950">2. Adım: Doldurulmuş Şablonu Yükle</h3>
                             <p class="text-xs text-indigo-800 leading-relaxed">
-                                Doldurduğunuz <strong>.xlsx</strong> (Excel) veya <strong>.csv</strong> dosyasını seçip tek seferde kütüphaneye aktarın. Aynı maddeler mükerrer olarak eklenmez, otomatik atlanır.
+                                Doldurduğunuz veya indirip düzenlediğiniz <strong>.xlsx</strong> / <strong>.csv</strong> dosyasını seçip kütüphaneye aktarın. Güncelleme modunda <strong>Kayıt ID</strong> sütunu üzerinden yalnızca değişen maddeler güncellenir, hiçbir satır silinmez ve işlem öncesi otomatik yedek alınır.
                             </p>
+                            <div class="space-y-1.5 text-xs bg-white/80 border border-indigo-200 rounded-xl p-2.5">
+                                <label class="flex items-start gap-2 cursor-pointer">
+                                    <input type="radio" name="authorBulkMode" value="insert_only" checked class="mt-0.5 accent-indigo-600">
+                                    <span><strong class="text-slate-800">Sadece Yeni Madde Ekle</strong><span class="block text-[11px] text-slate-500">Mevcut aynı maddeler atlanır, değişiklik yapılmaz.</span></span>
+                                </label>
+                                <label class="flex items-start gap-2 cursor-pointer">
+                                    <input type="radio" name="authorBulkMode" value="upsert" class="mt-0.5 accent-indigo-600">
+                                    <span><strong class="text-indigo-900">Mevcut Maddeleri Güncelle + Yenileri Ekle</strong><span class="block text-[11px] text-slate-500">Kayıt ID ile eşleşen değişmiş maddeler güncellenir, boş ID'liler yeni eklenir.</span></span>
+                                </label>
+                            </div>
                             <input type="file" id="authorBulkFileInput" accept=".xlsx,.csv" class="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-white file:text-indigo-700 hover:file:bg-indigo-100 border border-indigo-200 rounded-xl bg-white p-1.5">
                             <button type="button" id="authorBulkUploadBtn" onclick="uploadAuthorBulkFile()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-md transition">
                                 <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Toplu Olarak Kütüphaneye Yükle

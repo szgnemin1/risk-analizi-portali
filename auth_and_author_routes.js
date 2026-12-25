@@ -405,6 +405,67 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
+    const getLibraryByIdStmt = db.prepare('SELECT * FROM risk_library WHERE id = ? LIMIT 1');
+
+    const findLibraryByKeyStmt = db.prepare(`
+        SELECT * FROM risk_library
+        WHERE tr_norm(activity) = ? AND tr_norm(COALESCE(NULLIF(sub_activity, ''), activity)) = ? AND tr_norm(danger) = ?
+        LIMIT 1
+    `);
+
+    const updateLibraryStmt = db.prepare(`
+        UPDATE risk_library SET
+            activity = ?, sub_activity = ?, danger = ?, risk_effect = ?, consequence = ?, affected = ?,
+            existing_measure = ?, initial_prob = ?, initial_sev = ?, initial_score = ?, initial_priority = ?, initial_level = ?,
+            recommended_measures = ?, target_prob = ?, target_sev = ?, target_score = ?, target_priority = ?, target_level = ?,
+            responsible = ?, deadline = ?
+        WHERE id = ?
+    `);
+
+    function normCmp(val) {
+        return String(val == null ? '' : val).replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+    }
+
+    function normNumCmp(val) {
+        if (val == null || val === '') return null;
+        const n = Number(val);
+        return Number.isFinite(n) ? n : null;
+    }
+
+    function isLibraryRowChanged(existing, it) {
+        const exSub = normCmp(existing.sub_activity) || normCmp(existing.activity);
+        const inSub = normCmp(it.sub_activity) || normCmp(it.activity);
+        if (normCmp(existing.activity) !== normCmp(it.activity)) return true;
+        if (exSub !== inSub) return true;
+        if (normCmp(existing.danger) !== normCmp(it.danger)) return true;
+        if (normCmp(existing.risk_effect) !== normCmp(it.risk_effect)) return true;
+        if (normCmp(existing.consequence) !== normCmp(it.consequence)) return true;
+        if (normCmp(existing.affected) !== normCmp(it.affected)) return true;
+        if (normCmp(existing.existing_measure) !== normCmp(it.existing_measure)) return true;
+        if (normNumCmp(existing.initial_prob) !== normNumCmp(it.initial_prob)) return true;
+        if (normNumCmp(existing.initial_sev) !== normNumCmp(it.initial_sev)) return true;
+        if (normCmp(existing.recommended_measures) !== normCmp(it.recommended_measures)) return true;
+        if (normNumCmp(existing.target_prob) !== normNumCmp(it.target_prob)) return true;
+        if (normNumCmp(existing.target_sev) !== normNumCmp(it.target_sev)) return true;
+        if (normCmp(existing.responsible) !== normCmp(it.responsible)) return true;
+        if (normCmp(existing.deadline) !== normCmp(it.deadline)) return true;
+        return false;
+    }
+
+    function createPreBulkUpdateBackup() {
+        const dbFilePath = (db && db.name) ? db.name : path.join(__dirname, 'isg_database.db');
+        if (!dbFilePath || dbFilePath === ':memory:' || !fs.existsSync(dbFilePath)) return null;
+        const backupsDir = path.join(path.dirname(dbFilePath), 'backups');
+        fs.mkdirSync(backupsDir, { recursive: true });
+        try { db.pragma('wal_checkpoint(PASSIVE)'); } catch (_) {}
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+        const backupFile = `isg_pre_bulk_update_${stamp}.db`;
+        fs.copyFileSync(dbFilePath, path.join(backupsDir, backupFile));
+        return backupFile;
+    }
+
     app.get('/api/author/stats', requireRole('author'), (req, res) => {
         try {
             const pending = db.prepare("SELECT COUNT(*) as c FROM pending_library_risks WHERE status = 'pending'").get().c;
@@ -666,9 +727,10 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
         );
     });
 
-    // Bulk Import Excel/CSV into Risk Library (ONLY Author)
+    // Bulk Import / Round-Trip Update Excel/CSV into Risk Library (ONLY Author)
     app.post('/api/author/bulk-import', requireRole('author'), (req, res) => {
         const { filename, base64Data } = req.body || {};
+        const mode = (req.body && req.body.mode === 'upsert') ? 'upsert' : 'insert_only';
         if (!filename || !base64Data) {
             return res.status(400).json({ error: 'Dosya verisi eksik.' });
         }
@@ -683,19 +745,97 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
             fs.writeFileSync(tmpFile, Buffer.from(cleanB64, 'base64'));
 
             const helperPath = path.join(__dirname, 'library_excel_helper.py');
-            const out = execFileSync(PYTHON_BIN, [helperPath, '--parse', tmpFile], { encoding: 'utf8', timeout: 30000, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
+            const parseArgs = mode === 'upsert'
+                ? [helperPath, '--parse', tmpFile, '--raw']
+                : [helperPath, '--parse', tmpFile];
+            const out = execFileSync(
+                PYTHON_BIN,
+                parseArgs,
+                { encoding: 'utf8', timeout: 60000, maxBuffer: 50 * 1024 * 1024, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } }
+            );
             const parsed = JSON.parse(out);
             if (!parsed.success) {
                 throw new Error(parsed.error || 'Dosya okunamadı');
             }
 
             let inserted = 0;
+            let updated = 0;
+            let skippedUnchanged = 0;
             let skippedDuplicate = 0;
+            let skippedInvalid = parsed.skipped_invalid || 0;
+            let backupFile = null;
             const items = parsed.items || [];
+
+            if (mode === 'upsert' && items.length > 0) {
+                backupFile = createPreBulkUpdateBackup();
+            }
+
+            // Build in-memory lookup Set once for O(N) duplicate checking in insert_only mode
+            const existingKeySet = mode === 'insert_only'
+                ? new Set(
+                    db.prepare('SELECT activity, sub_activity, danger FROM risk_library').all()
+                        .map((r) => `${normalizeTr(r.activity)}||${normalizeTr(r.sub_activity || r.activity)}||${normalizeTr(r.danger)}`)
+                )
+                : null;
 
             const tx = db.transaction(() => {
                 for (const it of items) {
-                    if (libraryDuplicateExists(it.activity, it.sub_activity, it.danger)) {
+                    if (mode === 'upsert') {
+                        let existing = null;
+                        const recId = parseInt(it.id, 10);
+                        if (Number.isInteger(recId) && recId > 0) {
+                            existing = getLibraryByIdStmt.get(recId) || null;
+                        }
+                        if (!existing) {
+                            existing = findLibraryByKeyStmt.get(
+                                normalizeTr(it.activity),
+                                normalizeTr(it.sub_activity || it.activity),
+                                normalizeTr(it.danger)
+                            ) || null;
+                        }
+                        if (existing) {
+                            if (!isLibraryRowChanged(existing, it)) {
+                                skippedUnchanged++;
+                                continue;
+                            }
+                            const probIn = it.initial_prob != null ? it.initial_prob : (existing.initial_prob || 3);
+                            const sevIn = it.initial_sev != null ? it.initial_sev : (existing.initial_sev || 4);
+                            const tProbIn = it.target_prob != null ? it.target_prob : (existing.target_prob || Math.max(1, probIn - 2));
+                            const tSevIn = it.target_sev != null ? it.target_sev : (existing.target_sev || sevIn);
+                            const calc = calcLMatrix(probIn, sevIn, tProbIn, tSevIn, it.deadline);
+                            updateLibraryStmt.run(
+                                it.activity, it.sub_activity, it.danger,
+                                it.risk_effect, it.consequence, it.affected,
+                                it.existing_measure,
+                                calc.prob, calc.sev, calc.score, calc.priority, calc.level,
+                                it.recommended_measures,
+                                calc.tProb, calc.tSev, calc.tScore, calc.tPriority, calc.tLevel,
+                                it.responsible, it.deadline || calc.deadline,
+                                existing.id
+                            );
+                            updated++;
+                            continue;
+                        }
+                        if (!normCmp(it.activity) || !normCmp(it.danger) || !normCmp(it.recommended_measures)) {
+                            skippedInvalid++;
+                            continue;
+                        }
+                        const calc = calcLMatrix(it.initial_prob, it.initial_sev, it.target_prob, it.target_sev, it.deadline);
+                        insertLibraryStmt.run(
+                            it.activity, it.sub_activity, it.danger,
+                            it.risk_effect || '-', it.consequence || it.risk_effect || '-', it.affected || 'Çalışanlar',
+                            it.existing_measure || 'Yok',
+                            calc.prob, calc.sev, calc.score, calc.priority, calc.level,
+                            it.recommended_measures,
+                            calc.tProb, calc.tSev, calc.tScore, calc.tPriority, calc.tLevel,
+                            it.responsible || 'İşveren Vekili, İş Güvenliği Uzmanı', calc.deadline
+                        );
+                        inserted++;
+                        continue;
+                    }
+
+                    const dupKey = `${normalizeTr(it.activity)}||${normalizeTr(it.sub_activity || it.activity)}||${normalizeTr(it.danger)}`;
+                    if (existingKeySet.has(dupKey)) {
                         skippedDuplicate++;
                         continue;
                     }
@@ -709,19 +849,28 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
                         calc.tProb, calc.tSev, calc.tScore, calc.tPriority, calc.tLevel,
                         it.responsible, calc.deadline
                     );
+                    existingKeySet.add(dupKey);
                     inserted++;
                 }
             });
             tx();
 
             const totalLibrary = db.prepare('SELECT COUNT(*) as c FROM risk_library').get().c;
+            const message = mode === 'upsert'
+                ? `${updated} madde güncellendi, ${inserted} yeni madde eklendi.${skippedUnchanged > 0 ? ` (${skippedUnchanged} değişiklik olmayan madde atlandı)` : ''}`
+                : `${inserted} yeni madde kütüphaneye eklendi.${skippedDuplicate > 0 ? ` (${skippedDuplicate} mükerrer madde atlandı)` : ''}`;
+
             res.json({
                 success: true,
+                mode,
                 inserted,
+                updated,
+                skipped_unchanged: skippedUnchanged,
                 skipped_duplicate: skippedDuplicate,
-                skipped_invalid: parsed.skipped_invalid || 0,
+                skipped_invalid: skippedInvalid,
                 total_library: totalLibrary,
-                message: `${inserted} yeni madde kütüphaneye eklendi.${skippedDuplicate > 0 ? ` (${skippedDuplicate} mükerrer madde atlandı)` : ''}`
+                backup_file: backupFile,
+                message
             });
         } catch (err) {
             const msg = err && err.code === 'ENOENT'
