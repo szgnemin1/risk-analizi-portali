@@ -2657,10 +2657,10 @@
                             </div>
 
                             <div class="grid grid-cols-2 gap-2 text-xs">
-                                <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Değerlendirme Yılı (YDR)</label><input type="number" id="annEvalYear" value="2025" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
-                                <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Çalışma Yılı (YÇP)</label><input type="number" id="annWorkYear" value="2026" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
-                                <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">YDR Hazırlama Tarihi</label><input type="text" id="annEvalPrepDate" value="31.12.2025" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
-                                <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">YÇP Hazırlama Tarihi</label><input type="text" id="annYcpPrepDate" value="02.01.2026" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
+                                <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Değerlendirme Yılı (YDR)</label><input type="number" id="annEvalYear" value="2026" oninput="syncAnnualYearDates('eval')" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
+                                <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Çalışma Yılı (YÇP)</label><input type="number" id="annWorkYear" value="2027" oninput="syncAnnualYearDates('work')" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
+                                <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">YDR Hazırlama Tarihi</label><input type="text" id="annEvalPrepDate" value="31.12.2026" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
+                                <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">YÇP Hazırlama Tarihi</label><input type="text" id="annYcpPrepDate" value="04.01.2027" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
                                 <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">İGU Adı Soyadı</label><input type="text" id="annIguName" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
                                 <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">İGU Belge No</label><input type="text" id="annIguCert" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
                                 <div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">İşyeri Hekimi (İH)</label><input type="text" id="annIhName" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs" /></div>
@@ -9167,10 +9167,13 @@
             document.getElementById('annEmpYoung').value = r.emp_young || 0;
             document.getElementById('annEmpChild').value = r.emp_child || 0;
             document.getElementById('annEmpTotal').value = r.emp_total || 0;
-            document.getElementById('annEvalYear').value = r.eval_year || 2025;
-            document.getElementById('annWorkYear').value = r.work_year || 2026;
-            document.getElementById('annEvalPrepDate').value = r.eval_prep_date || '31.12.2025';
-            document.getElementById('annYcpPrepDate').value = r.ycp_prep_date || '02.01.2026';
+            const nowYr = new Date().getFullYear();
+            const evYr = parseInt(r.eval_year, 10) || nowYr;
+            const wkYr = parseInt(r.work_year, 10) || (evYr + 1);
+            document.getElementById('annEvalYear').value = evYr;
+            document.getElementById('annWorkYear').value = wkYr;
+            document.getElementById('annEvalPrepDate').value = r.eval_prep_date || `31.12.${evYr}`;
+            document.getElementById('annYcpPrepDate').value = r.ycp_prep_date || getFirstBusinessDayOfJanuary(wkYr);
             document.getElementById('annIguName').value = r.igu_name || '';
             document.getElementById('annIguCert').value = r.igu_cert_no || '';
             document.getElementById('annIhName').value = r.ih_name || '';
@@ -9180,6 +9183,37 @@
             try { checks = r.checks_json ? JSON.parse(r.checks_json) : {}; } catch (_) {}
             renderAnnualChecks(checks);
             renderAnnualTables();
+        }
+
+        function getFirstBusinessDayOfJanuary(year) {
+            const y = parseInt(year, 10) || (new Date().getFullYear() + 1);
+            const d = new Date(Date.UTC(y, 0, 2)); // 1 Ocak resmi tatil hariç, 2 Ocak'tan başla
+            while (d.getUTCDay() === 0 || d.getUTCDay() === 6) {
+                d.setUTCDate(d.getUTCDate() + 1);
+            }
+            return `${String(d.getUTCDate()).padStart(2, '0')}.01.${y}`;
+        }
+
+        function syncAnnualYearDates(source) {
+            const evalEl = document.getElementById('annEvalYear');
+            const workEl = document.getElementById('annWorkYear');
+            const evalDateEl = document.getElementById('annEvalPrepDate');
+            const ycpDateEl = document.getElementById('annYcpPrepDate');
+            if (!evalEl || !workEl || !evalDateEl || !ycpDateEl) return;
+
+            let evYr = parseInt(evalEl.value, 10);
+            let wkYr = parseInt(workEl.value, 10);
+            if (source === 'eval' && evYr >= 2000 && evYr <= 2100) {
+                wkYr = evYr + 1;
+                workEl.value = wkYr;
+                evalDateEl.value = `31.12.${evYr}`;
+                ycpDateEl.value = getFirstBusinessDayOfJanuary(wkYr);
+            } else if (source === 'work' && wkYr >= 2000 && wkYr <= 2100) {
+                evYr = wkYr - 1;
+                evalEl.value = evYr;
+                evalDateEl.value = `31.12.${evYr}`;
+                ycpDateEl.value = getFirstBusinessDayOfJanuary(wkYr);
+            }
         }
 
         function createNewAnnualRecord() {
@@ -9194,11 +9228,12 @@
                 document.getElementById(id).value = 0;
             });
             document.getElementById('annHazardClass').value = 'Çok Tehlikeli';
-            const yr = new Date().getFullYear();
-            document.getElementById('annWorkYear').value = yr;
-            document.getElementById('annEvalYear').value = yr - 1;
-            document.getElementById('annEvalPrepDate').value = `31.12.${yr - 1}`;
-            document.getElementById('annYcpPrepDate').value = `02.01.${yr}`;
+            const evalYr = new Date().getFullYear();
+            const workYr = evalYr + 1;
+            document.getElementById('annEvalYear').value = evalYr;
+            document.getElementById('annWorkYear').value = workYr;
+            document.getElementById('annEvalPrepDate').value = `31.12.${evalYr}`;
+            document.getElementById('annYcpPrepDate').value = getFirstBusinessDayOfJanuary(workYr);
             renderAnnualChecks({});
             renderAnnualTables();
             goAnnualStep(1);
@@ -9223,8 +9258,8 @@
                 emp_young: parseInt(document.getElementById('annEmpYoung').value, 10) || 0,
                 emp_child: parseInt(document.getElementById('annEmpChild').value, 10) || 0,
                 emp_total: parseInt(document.getElementById('annEmpTotal').value, 10) || 0,
-                eval_year: parseInt(document.getElementById('annEvalYear').value, 10) || 2025,
-                work_year: parseInt(document.getElementById('annWorkYear').value, 10) || 2026,
+                eval_year: parseInt(document.getElementById('annEvalYear').value, 10) || new Date().getFullYear(),
+                work_year: parseInt(document.getElementById('annWorkYear').value, 10) || (new Date().getFullYear() + 1),
                 eval_prep_date: document.getElementById('annEvalPrepDate').value.trim(),
                 ycp_prep_date: document.getElementById('annYcpPrepDate').value.trim(),
                 igu_name: document.getElementById('annIguName').value.trim(),

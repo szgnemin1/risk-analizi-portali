@@ -1301,18 +1301,19 @@ function getCompanyYcpPlanData(company) {
             ? String(company.revision_date).trim()
             : (company.rd_realization_date || company.contract_date || new Date().toLocaleDateString('tr-TR')));
     let dateStr = rawDate;
-    let year = 2026;
-    let publishMonth = 3;
+    const defaultYcpYear = new Date().getFullYear() + 1;
+    let year = defaultYcpYear;
+    let publishMonth = 1;
 
     if (rawDate && rawDate.includes('.')) {
         const parts = rawDate.split('.');
-        if (parts.length >= 2) publishMonth = parseInt(parts[1], 10) || 3;
-        if (parts.length >= 3) year = parseInt(parts[2], 10) || 2026;
+        if (parts.length >= 2) publishMonth = parseInt(parts[1], 10) || 1;
+        if (parts.length >= 3) year = parseInt(parts[2], 10) || defaultYcpYear;
     } else if (rawDate && rawDate.includes('-')) {
         const parts = rawDate.split('-');
-        if (parts.length >= 2) publishMonth = parseInt(parts[1], 10) || 3;
+        if (parts.length >= 2) publishMonth = parseInt(parts[1], 10) || 1;
         if (parts.length >= 3) {
-            year = parseInt(parts[0], 10) || 2026;
+            year = parseInt(parts[0], 10) || defaultYcpYear;
             dateStr = `${parts[2]}.${parts[1]}.${parts[0]}`;
         }
     }

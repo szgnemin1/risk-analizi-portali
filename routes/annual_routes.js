@@ -114,10 +114,32 @@ function formatYdrCheckRow(cfg, opts) {
     };
 }
 
+// 1 Ocak resmi tatil olduğu için hariç tutulur; 2 Ocak'tan başlayarak ilk iş günü (Hafta sonu atlanır)
+function getFirstBusinessDayOfJanuary(year) {
+    const y = parseInt(year, 10) || (new Date().getFullYear() + 1);
+    const d = new Date(Date.UTC(y, 0, 2)); // 2 Ocak (ay 0-tabanlı)
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6) { // 0=Pazar, 6=Cumartesi
+        d.setUTCDate(d.getUTCDate() + 1);
+    }
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${day}.01.${y}`;
+}
+
+function getDefaultAnnualDates(baseYear = new Date().getFullYear()) {
+    const evalYear = parseInt(baseYear, 10) || new Date().getFullYear();
+    const workYear = evalYear + 1;
+    return {
+        evalYear,
+        workYear,
+        evalPrepDate: `31.12.${evalYear}`,
+        ycpPrepDate: getFirstBusinessDayOfJanuary(workYear)
+    };
+}
+
 function getCompanyYdrData(company) {
-    const nowYear = new Date().getFullYear();
-    const defaultWorkYear = nowYear;
-    const defaultEvalYear = nowYear - 1;
+    const defaults = getDefaultAnnualDates();
+    const defaultEvalYear = defaults.evalYear;
+    const defaultWorkYear = defaults.workYear;
     const defaultChecks = {
         ortam_olcumu: { needed: 'gerekli', status: 'yapilmadi', date: '', firm: '' },
         tatbikat: { needed: 'gerekli', status: 'yapildi', date: company.adep_date || company.rd_realization_date || '', firm: '' },
@@ -131,8 +153,8 @@ function getCompanyYdrData(company) {
     const defaultMeta = {
         work_year: defaultWorkYear,
         eval_year: defaultEvalYear,
-        eval_prep_date: `31.12.${defaultEvalYear}`,
-        ycp_prep_date: company.revision_date || company.rd_realization_date || company.contract_date || `02.01.${defaultWorkYear}`,
+        eval_prep_date: defaults.evalPrepDate,
+        ycp_prep_date: company.revision_date || company.rd_realization_date || company.contract_date || defaults.ycpPrepDate,
         igu_name: company.specialist_name || 'İş Güvenliği Uzmanı',
         ih_name: company.doctor_name || 'İşyeri Hekimi',
         employer_rep: company.employer_name || company.employer_representative || 'İşveren / İşveren Vekili'
@@ -932,12 +954,18 @@ function annualRecordToCompanyAdapter(rec) {
     try { checks = rec.checks_json ? JSON.parse(rec.checks_json) : {}; } catch (_) {}
     try { ydrRows = rec.ydr_rows_json ? JSON.parse(rec.ydr_rows_json) : null; } catch (_) {}
 
+    const defaults = getDefaultAnnualDates();
+    const recEvalYear = parseInt(rec.eval_year, 10) || defaults.evalYear;
+    const recWorkYear = parseInt(rec.work_year, 10) || (recEvalYear + 1);
+    const recEvalPrepDate = rec.eval_prep_date || `31.12.${recEvalYear}`;
+    const recYcpPrepDate = rec.ycp_prep_date || getFirstBusinessDayOfJanuary(recWorkYear);
+
     const ydrCustom = JSON.stringify({
         meta: {
-            work_year: rec.work_year || new Date().getFullYear(),
-            eval_year: rec.eval_year || (new Date().getFullYear() - 1),
-            eval_prep_date: rec.eval_prep_date || `31.12.${rec.eval_year || (new Date().getFullYear() - 1)}`,
-            ycp_prep_date: rec.ycp_prep_date || `02.01.${rec.work_year || new Date().getFullYear()}`,
+            work_year: recWorkYear,
+            eval_year: recEvalYear,
+            eval_prep_date: recEvalPrepDate,
+            ycp_prep_date: recYcpPrepDate,
             igu_name: rec.igu_name || 'İş Güvenliği Uzmanı',
             ih_name: rec.ih_name || 'İşyeri Hekimi',
             employer_rep: rec.employer_rep || 'İşveren / İşveren Vekili'
@@ -962,9 +990,9 @@ function annualRecordToCompanyAdapter(rec) {
         employee_count_young: parseInt(rec.emp_young, 10) || 0,
         employee_count_child: parseInt(rec.emp_child, 10) || 0,
         employee_count_total: parseInt(rec.emp_total, 10) || 0,
-        ycp_prep_date: rec.ycp_prep_date || `02.01.${rec.work_year || new Date().getFullYear()}`,
-        contract_date: rec.ycp_prep_date || `02.01.${rec.work_year || new Date().getFullYear()}`,
-        rd_realization_date: rec.eval_prep_date || `31.12.${rec.eval_year || (new Date().getFullYear() - 1)}`,
+        ycp_prep_date: recYcpPrepDate,
+        contract_date: recYcpPrepDate,
+        rd_realization_date: recEvalPrepDate,
         adep_date: rec.eval_prep_date || '',
         specialist_name: rec.igu_name || '',
         specialist_cert_no: rec.igu_cert_no || '',
@@ -1080,9 +1108,9 @@ app.post('/api/annual-evals', (req, res) => {
         const empYoung = parseInt(b.emp_young, 10) || 0;
         const empChild = parseInt(b.emp_child, 10) || 0;
         const empTotal = parseInt(b.emp_total, 10) || (empMale + empFemale + empYoung + empChild);
-        const nowYear = new Date().getFullYear();
-        const workYear = parseInt(b.work_year, 10) || nowYear;
-        const evalYear = parseInt(b.eval_year, 10) || (workYear - 1);
+        const defaults = getDefaultAnnualDates();
+        const evalYear = parseInt(b.eval_year, 10) || defaults.evalYear;
+        const workYear = parseInt(b.work_year, 10) || (evalYear + 1);
         const checks = b.checks || {};
 
         const info = db.prepare(`
@@ -1105,7 +1133,7 @@ app.post('/api/annual-evals', (req, res) => {
             empMale, empFemale, empYoung, empChild, empTotal,
             workYear, evalYear,
             b.eval_prep_date || `31.12.${evalYear}`,
-            b.ycp_prep_date || `02.01.${workYear}`,
+            b.ycp_prep_date || getFirstBusinessDayOfJanuary(workYear),
             b.igu_name || '',
             b.igu_cert_no || '',
             b.ih_name || '',
