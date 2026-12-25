@@ -645,9 +645,6 @@
                         <button id="authorSubBtn-bulk" onclick="switchAuthorSubTab('bulk')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 flex items-center gap-1.5 transition">
                             <i class="fa-solid fa-file-excel"></i> <span>Excel / CSV ile Toplu Madde Ekle</span>
                         </button>
-                        <button id="authorSubBtn-packages" onclick="switchAuthorSubTab('packages')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 flex items-center gap-1.5 transition">
-                            <i class="fa-solid fa-boxes-stacked"></i> <span>Hazır Sektör Paketleri</span>
-                        </button>
                     </div>
                     <button type="button" onclick="downloadActiveLibraryExcel()" class="px-4 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5 transition" title="Kütüphanedeki tüm aktif onaylı risk maddelerini Excel (.xlsx) olarak indir">
                         <i class="fa-solid fa-file-excel"></i>
@@ -816,49 +813,6 @@
                         </div>
                     </div>
                     <div id="authorBulkResultBox" class="hidden"></div>
-                </div>
-
-                <!-- Sub-tab 4: Sector Packages Management -->
-                <div id="authorSub-packages" class="hidden space-y-4">
-                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-                        <h3 class="font-extrabold text-sm mb-3"><i class="fa-solid fa-box-open mr-1"></i> Yeni Sektörel Hazır Risk Paketi Oluştur</h3>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-                            <input type="text" id="newPkgName" placeholder="Paket Adı (Örn: Tekstil / Konfeksiyon)" class="rounded-lg p-2">
-                            <input type="text" id="newPkgDesc" placeholder="Kısa Açıklama (Opsiyonel)" class="rounded-lg p-2">
-                            <button onclick="authorCreateSectorPackage()" class="py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-black transition">+ Paket Oluştur</button>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
-                            <div class="flex items-center justify-between">
-                                <h4 class="font-extrabold text-xs uppercase">Mevcut Paketler</h4>
-                                <button onclick="loadAuthorSectorPackages()" class="text-[11px] px-2 py-0.5 rounded border border-[#343949]">Yenile</button>
-                            </div>
-                            <div id="authorPackagesList" class="space-y-1.5 text-xs"></div>
-                        </div>
-                        <div class="md:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-                            <div class="flex items-center justify-between flex-wrap gap-2">
-                                <h4 id="authorSelectedPkgTitle" class="font-extrabold text-xs">Soldan bir paket seçiniz</h4>
-                                <span id="authorSelectedPkgCount" class="text-[11px] font-mono"></span>
-                            </div>
-                            <div id="authorPkgAddControls" class="hidden p-3 rounded-xl bg-[#111218] border border-[#262a36] flex items-center gap-2 flex-wrap text-xs">
-                                <select id="authorPkgActivitySelect" class="flex-1 min-w-[200px] rounded-lg p-2 text-xs"></select>
-                                <button onclick="authorAddActivityToPackage()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold transition">Bu Faaliyetin Tüm Maddelerini Ekle</button>
-                            </div>
-                            <div class="max-h-72 overflow-y-auto border border-[#262a36] rounded-xl">
-                                <table class="w-full text-left text-xs">
-                                    <thead class="bg-[#101116] text-[10px] uppercase">
-                                        <tr>
-                                            <th class="p-2">Faaliyet / Alt Faaliyet</th>
-                                            <th class="p-2">Tehlike</th>
-                                            <th class="p-2 text-right">Çıkar</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="authorPkgItemsBody" class="divide-y divide-[#1f222c]"></tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </section>
             <!-- TAB: ANA BILGI GIRISI (1. ADIM: AKILLI & SADELEŞTİRİLMİŞ FORM) -->
@@ -1899,10 +1853,6 @@
                     <button onclick="switchRiskSubTab('library')" id="subtab-library-btn" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center gap-2">
                         <i class="fa-solid fa-book-open"></i>
                         <span>Risk Kütüphanesinden Matrise Çek (<span id="subtabLibraryRiskCount">-</span> Hazır Madde — <span class="text-[11px] opacity-80">Salt Okunur</span>)</span>
-                    </button>
-                    <button onclick="openSectorPackageImportModal()" class="py-2 px-4 rounded-lg text-xs font-extrabold transition bg-amber-600 hover:bg-amber-700 text-white flex items-center justify-center gap-1.5 shadow-sm">
-                        <i class="fa-solid fa-boxes-stacked"></i>
-                        <span>Sektör Paketi Yükle</span>
                     </button>
                     <button onclick="openBilgeCompanyWizard()" class="py-2 px-4 rounded-lg text-xs font-extrabold transition bg-purple-600 hover:bg-purple-700 text-white flex items-center justify-center gap-1.5 shadow-sm" title="Firmayı anlatın, Bilge AI uygun riskleri matrise çeksin">
                         <i class="fa-solid fa-wand-magic-sparkles"></i>
@@ -3397,20 +3347,6 @@
                     <button onclick="closeVacationModal()" class="px-3.5 py-2 border border-[#343949] rounded-xl text-xs font-semibold">Kapat</button>
                     <button onclick="submitVacationMode(true)" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black transition">Tatildeyim Modunu Aç</button>
                 </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- SECTOR PACKAGE IMPORT MODAL (2. ADIM) -->
-    <div id="sectorPackageImportModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3">
-        <div class="bg-[#090a0d] border border-[#262a36] rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-[#262a36] bg-[#0c0d11] flex items-center justify-between">
-                <h3 class="font-extrabold text-sm flex items-center gap-2"><i class="fa-solid fa-boxes-stacked"></i> Hazır Sektör Risk Paketi Yükle</h3>
-                <button onclick="closeSectorPackageImportModal()" class="p-1"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div id="sectorPackageImportList" class="p-4 space-y-2 max-h-96 overflow-y-auto text-xs"></div>
-            <div class="px-5 py-3 border-t border-[#262a36] bg-[#0c0d11] text-right">
-                <button onclick="closeSectorPackageImportModal()" class="px-4 py-1.5 border border-[#343949] rounded-xl text-xs font-semibold">Kapat</button>
             </div>
         </div>
     </div>

@@ -417,11 +417,8 @@ function registerOfficeFeatureRoutes(app, db, normalizeTr, requireRole, calcLMat
             return;
         }
 
-        if (reqRow.change_type === 'risk_import' || reqRow.change_type === 'risk_import_package') {
-            let libIds = Array.isArray(payload.library_risk_ids) ? payload.library_risk_ids : [];
-            if (reqRow.change_type === 'risk_import_package' && payload.package_id) {
-                libIds = db.prepare('SELECT library_risk_id FROM sector_package_items WHERE package_id = ?').all(payload.package_id).map(r => r.library_risk_id);
-            }
+        if (reqRow.change_type === 'risk_import') {
+            const libIds = Array.isArray(payload.library_risk_ids) ? payload.library_risk_ids : [];
             importLibraryRisksToCompany(db, normalizeTr, cid, libIds);
             return;
         }
@@ -465,151 +462,6 @@ function registerOfficeFeatureRoutes(app, db, normalizeTr, requireRole, calcLMat
             const info = db.prepare("UPDATE vacation_change_requests SET status = 'rejected', reviewed_at = datetime('now') WHERE id = ? AND owner_user_id = ? AND status = 'pending'").run(req.params.id, req.user.id);
             if (info.changes === 0) return res.status(404).json({ error: 'Bekleyen değişiklik talebi bulunamadı.' });
             res.json({ success: true, message: 'Değişiklik talebi reddedildi.' });
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
-    // =========================================================================
-    // 4. SECTOR RISK PACKAGES (AUTHOR CRUD + SPECIALIST ONE-CLICK IMPORT)
-    // =========================================================================
-
-    app.get('/api/author/sector-packages', requireRole('admin', 'author'), (req, res) => {
-        try {
-            const rows = db.prepare(`
-                SELECT p.*, (SELECT COUNT(*) FROM sector_package_items spi WHERE spi.package_id = p.id) as item_count
-                FROM sector_packages p
-                ORDER BY p.id DESC
-            `).all();
-            res.json(rows);
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
-    app.post('/api/author/sector-packages', requireRole('admin', 'author'), (req, res) => {
-        try {
-            const name = (req.body.name || '').trim();
-            const description = (req.body.description || '').trim();
-            if (!name) return res.status(400).json({ error: 'Paket adı zorunludur.' });
-            const info = db.prepare('INSERT INTO sector_packages (name, description, created_by_user_id) VALUES (?, ?, ?)').run(name, description, req.user.id);
-            res.json({ success: true, id: info.lastInsertRowid, message: 'Sektör paketi oluşturuldu.' });
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
-    app.delete('/api/author/sector-packages/:id', requireRole('admin', 'author'), (req, res) => {
-        try {
-            db.prepare('DELETE FROM sector_package_items WHERE package_id = ?').run(req.params.id);
-            db.prepare('DELETE FROM sector_packages WHERE id = ?').run(req.params.id);
-            res.json({ success: true, message: 'Paket silindi.' });
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
-    app.get('/api/author/sector-packages/:id/items', requireRole('admin', 'author'), (req, res) => {
-        try {
-            const rows = db.prepare(`
-                SELECT spi.id as item_id, rl.id as library_risk_id, rl.activity, rl.sub_activity, rl.danger, rl.initial_score, rl.initial_level
-                FROM sector_package_items spi
-                JOIN risk_library rl ON rl.id = spi.library_risk_id
-                WHERE spi.package_id = ?
-                ORDER BY tr_norm(rl.activity) ASC, tr_norm(rl.sub_activity) ASC, rl.id ASC
-            `).all(req.params.id);
-            res.json(rows);
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
-    app.post('/api/author/sector-packages/:id/items', requireRole('admin', 'author'), (req, res) => {
-        try {
-            const pkgId = parseInt(req.params.id, 10);
-            let libIds = Array.isArray(req.body.library_risk_ids) ? req.body.library_risk_ids : [];
-            if (req.body.activity) {
-                const byAct = db.prepare('SELECT id FROM risk_library WHERE activity = ?').all(req.body.activity).map(r => r.id);
-                libIds = [...libIds, ...byAct];
-            }
-            const ins = db.prepare('INSERT OR IGNORE INTO sector_package_items (package_id, library_risk_id) VALUES (?, ?)');
-            let added = 0;
-            const tx = db.transaction(() => {
-                for (const lid of libIds) {
-                    const r = ins.run(pkgId, parseInt(lid, 10));
-                    if (r.changes > 0) added++;
-                }
-            });
-            tx();
-            res.json({ success: true, added, message: `${added} madde pakete eklendi.` });
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
-    app.delete('/api/author/sector-packages/:id/items/:itemId', requireRole('admin', 'author'), (req, res) => {
-        try {
-            db.prepare('DELETE FROM sector_package_items WHERE id = ? AND package_id = ?').run(req.params.itemId, req.params.id);
-            res.json({ success: true });
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
-    // Specialist read packages & one-click import
-    app.get('/api/sector-packages', requireRole('admin', 'author', 'user'), (req, res) => {
-        try {
-            const rows = db.prepare(`
-                SELECT p.id, p.name, p.description,
-                       (SELECT COUNT(*) FROM sector_package_items spi WHERE spi.package_id = p.id) as item_count
-                FROM sector_packages p
-                WHERE (SELECT COUNT(*) FROM sector_package_items spi WHERE spi.package_id = p.id) > 0
-                ORDER BY p.name ASC
-            `).all();
-            res.json(rows);
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
-    app.post('/api/companies/:id/risks/import-package', requireRole('admin', 'author', 'user'), (req, res) => {
-        try {
-            const companyId = parseInt(req.params.id, 10);
-            const packageId = parseInt(req.body.package_id, 10);
-            const pkg = db.prepare('SELECT * FROM sector_packages WHERE id = ?').get(packageId);
-            if (!pkg) return res.status(404).json({ error: 'Sektör paketi bulunamadı.' });
-            const libIds = db.prepare('SELECT library_risk_id FROM sector_package_items WHERE package_id = ?').all(packageId).map(r => r.library_risk_id);
-            const result = importLibraryRisksToCompany(db, normalizeTr, companyId, libIds);
-            res.json({
-                success: true,
-                inserted: result.inserted,
-                skipped: result.skipped,
-                message: `"${pkg.name}" paketinden ${result.inserted} madde matrise eklendi.${result.skipped > 0 ? ` (${result.skipped} mevcut madde atlandı)` : ''}`
-            });
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
-    // Specialist quick activity-group sector import (all library items of chosen activity/activities)
-    app.post('/api/companies/:id/risks/import-activities', requireRole('admin', 'author', 'user'), (req, res) => {
-        try {
-            const companyId = parseInt(req.params.id, 10);
-            const activities = Array.isArray(req.body.activities)
-                ? req.body.activities.map(a => String(a || '').trim()).filter(Boolean)
-                : [];
-            if (activities.length === 0) {
-                return res.status(400).json({ error: 'En az bir sektör / faaliyet seçiniz.' });
-            }
-            const placeholders = activities.map(() => '?').join(',');
-            const libIds = db.prepare(`SELECT id FROM risk_library WHERE activity IN (${placeholders})`).all(...activities).map(r => r.id);
-            const result = importLibraryRisksToCompany(db, normalizeTr, companyId, libIds);
-            res.json({
-                success: true,
-                inserted: result.inserted,
-                skipped: result.skipped,
-                message: `Seçilen ${activities.length} sektör/faaliyetten ${result.inserted} madde matrise eklendi.${result.skipped > 0 ? ` (${result.skipped} mevcut madde atlandı)` : ''}`
-            });
         } catch (err) {
             res.status(500).json({ error: err.message });
         }
@@ -676,7 +528,6 @@ function createVacationInterceptMiddleware(db) {
         const mComp = req.path.match(/^\/companies\/(\d+)$/);
         const mRisks = req.path.match(/^\/companies\/(\d+)\/risks$/);
         const mImpBatch = req.path.match(/^\/companies\/(\d+)\/risks\/import-batch$/);
-        const mImpPkg = req.path.match(/^\/companies\/(\d+)\/risks\/import-package$/);
         const mYcp = req.path.match(/^\/companies\/(\d+)\/ycp-plan$/);
         const mAdep = req.path.match(/^\/companies\/(\d+)\/adep-selections$/);
         const mCompRisk = req.path.match(/^\/company-risks\/(\d+)$/);
@@ -701,10 +552,6 @@ function createVacationInterceptMiddleware(db) {
             changeType = 'risk_import';
             const cnt = Array.isArray(req.body.library_risk_ids) ? req.body.library_risk_ids.length : 0;
             summary = `Kütüphaneden ${cnt} risk maddesi ekleme`;
-        } else if (mImpPkg && req.method === 'POST') {
-            companyId = parseInt(mImpPkg[1], 10);
-            changeType = 'risk_import_package';
-            summary = `Hazır sektör paketi (ID #${req.body.package_id}) yükleme`;
         } else if (mYcp && req.method === 'POST') {
             companyId = parseInt(mYcp[1], 10);
             changeType = 'ycp_update';

@@ -424,7 +424,6 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
 
     const deleteLibraryByIdStmt = db.prepare('DELETE FROM risk_library WHERE id = ?');
     const clearCompanyRiskLibraryRefStmt = db.prepare('UPDATE company_risks SET library_risk_id = NULL WHERE library_risk_id = ?');
-    const deletePackageItemLibraryRefStmt = db.prepare('DELETE FROM sector_package_items WHERE library_risk_id = ?');
 
     function normCmp(val) {
         return String(val == null ? '' : val).replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
@@ -886,7 +885,6 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
                     for (const id of allIds) {
                         if (!keptIds.has(id)) {
                             clearCompanyRiskLibraryRefStmt.run(id);
-                            deletePackageItemLibraryRefStmt.run(id);
                             deleteLibraryByIdStmt.run(id);
                             deleted++;
                         }
@@ -966,7 +964,7 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
         return info.lastInsertRowid;
     }
 
-    // Register office internal features (Vacation Mode, Sector Packages, Daily Backup, Admin Transfer)
+    // Register office internal features (Vacation Mode, Daily Backup, Admin Transfer)
     registerOfficeFeatureRoutes(app, db, normalizeTr, requireRole, calcLMatrix);
 
     return { submitPendingLibraryRisk, requireRole };

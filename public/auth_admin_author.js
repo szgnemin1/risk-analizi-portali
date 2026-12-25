@@ -329,7 +329,7 @@
     }
 
     function switchAuthorSubTab(sub) {
-        ['pending', 'add', 'bulk', 'packages'].forEach(k => {
+        ['pending', 'add', 'bulk'].forEach(k => {
             const panel = document.getElementById(`authorSub-${k}`);
             const btn = document.getElementById(`authorSubBtn-${k}`);
             if (panel) panel.classList.toggle('hidden', k !== sub);
@@ -342,7 +342,6 @@
             }
         });
         if (sub === 'pending') loadAuthorPendingRisks(authorCurrentStatusFilter);
-        if (sub === 'packages' && typeof window.loadAuthorSectorPackages === 'function') window.loadAuthorSectorPackages();
     }
 
     async function loadAuthorStats() {
