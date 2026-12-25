@@ -907,6 +907,19 @@ app.get('/api/risk-library', (req, res) => {
             params.push(qNorm, qNorm, qNorm, qNorm, qNorm);
         }
 
+        const excludeCompanyId = parseInt(req.query.excludeCompanyId, 10) || 0;
+        if (excludeCompanyId > 0) {
+            whereClause += ` AND NOT EXISTS (
+                SELECT 1 FROM company_risks cr
+                WHERE cr.company_id = ?
+                  AND (
+                      cr.library_risk_id = risk_library.id
+                      OR (tr_norm(cr.activity) = tr_norm(risk_library.activity) AND tr_norm(cr.danger) = tr_norm(risk_library.danger))
+                  )
+            )`;
+            params.push(excludeCompanyId);
+        }
+
         const countRow = db.prepare(`SELECT COUNT(*) as total FROM risk_library ${whereClause}`).get(...params);
         const rows = db.prepare(`SELECT * FROM risk_library ${whereClause} ORDER BY tr_norm(activity) ASC, tr_norm(COALESCE(sub_activity, activity)) ASC, id ASC LIMIT ? OFFSET ?`).all(...params, limit, offset);
 
