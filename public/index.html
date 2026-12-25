@@ -804,6 +804,10 @@
                                     <input type="radio" name="authorBulkMode" value="upsert" class="mt-0.5 accent-indigo-600">
                                     <span><strong class="text-indigo-900">Mevcut Maddeleri Güncelle + Yenileri Ekle</strong><span class="block text-[11px] text-slate-500">Kayıt ID ile eşleşen değişmiş maddeler güncellenir, boş ID'liler yeni eklenir.</span></span>
                                 </label>
+                                <label class="flex items-start gap-2 cursor-pointer pt-1 border-t border-rose-200/70">
+                                    <input type="radio" name="authorBulkMode" value="replace_all" class="mt-0.5 accent-rose-600">
+                                    <span><strong class="text-rose-800">Eski Veriyi Sil, Yalnızca Bu Dosyayı Kabul Et (Tam Değiştir)</strong><span class="block text-[11px] text-rose-700/90">İşlem öncesi otomatik yedek alınır; bu dosyada olmayan tüm eski maddeler silinir, kütüphane birebir bu dosyayla eşitlenir.</span></span>
+                                </label>
                             </div>
                             <input type="file" id="authorBulkFileInput" accept=".xlsx,.csv" class="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-white file:text-indigo-700 hover:file:bg-indigo-100 border border-indigo-200 rounded-xl bg-white p-1.5">
                             <button type="button" id="authorBulkUploadBtn" onclick="uploadAuthorBulkFile()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-md transition">

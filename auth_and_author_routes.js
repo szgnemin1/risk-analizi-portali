@@ -422,6 +422,10 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
         WHERE id = ?
     `);
 
+    const deleteLibraryByIdStmt = db.prepare('DELETE FROM risk_library WHERE id = ?');
+    const clearCompanyRiskLibraryRefStmt = db.prepare('UPDATE company_risks SET library_risk_id = NULL WHERE library_risk_id = ?');
+    const deletePackageItemLibraryRefStmt = db.prepare('DELETE FROM sector_package_items WHERE library_risk_id = ?');
+
     function normCmp(val) {
         return String(val == null ? '' : val).replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
     }
@@ -452,7 +456,7 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
         return false;
     }
 
-    function createPreBulkUpdateBackup() {
+    function createPreBulkUpdateBackup(prefix = 'isg_pre_bulk_update') {
         const dbFilePath = (db && db.name) ? db.name : path.join(__dirname, 'isg_database.db');
         if (!dbFilePath || dbFilePath === ':memory:' || !fs.existsSync(dbFilePath)) return null;
         const backupsDir = path.join(path.dirname(dbFilePath), 'backups');
@@ -461,7 +465,7 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
         const d = new Date();
         const pad = (n) => String(n).padStart(2, '0');
         const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-        const backupFile = `isg_pre_bulk_update_${stamp}.db`;
+        const backupFile = `${prefix}_${stamp}.db`;
         fs.copyFileSync(dbFilePath, path.join(backupsDir, backupFile));
         return backupFile;
     }
@@ -727,10 +731,13 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
         );
     });
 
-    // Bulk Import / Round-Trip Update Excel/CSV into Risk Library (ONLY Author)
+    // Bulk Import / Round-Trip Update / Full Replace Excel/CSV into Risk Library (ONLY Author)
     app.post('/api/author/bulk-import', requireRole('author'), (req, res) => {
         const { filename, base64Data } = req.body || {};
-        const mode = (req.body && req.body.mode === 'upsert') ? 'upsert' : 'insert_only';
+        const reqMode = req.body && req.body.mode;
+        const mode = reqMode === 'replace_all'
+            ? 'replace_all'
+            : (reqMode === 'upsert' ? 'upsert' : 'insert_only');
         if (!filename || !base64Data) {
             return res.status(400).json({ error: 'Dosya verisi eksik.' });
         }
@@ -745,7 +752,8 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
             fs.writeFileSync(tmpFile, Buffer.from(cleanB64, 'base64'));
 
             const helperPath = path.join(__dirname, 'library_excel_helper.py');
-            const parseArgs = mode === 'upsert'
+            const isRawMode = mode === 'upsert' || mode === 'replace_all';
+            const parseArgs = isRawMode
                 ? [helperPath, '--parse', tmpFile, '--raw']
                 : [helperPath, '--parse', tmpFile];
             const out = execFileSync(
@@ -760,14 +768,19 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
 
             let inserted = 0;
             let updated = 0;
+            let deleted = 0;
             let skippedUnchanged = 0;
             let skippedDuplicate = 0;
             let skippedInvalid = parsed.skipped_invalid || 0;
             let backupFile = null;
             const items = parsed.items || [];
 
-            if (mode === 'upsert' && items.length > 0) {
-                backupFile = createPreBulkUpdateBackup();
+            if (mode === 'replace_all' && items.length === 0) {
+                return res.status(400).json({ error: 'Dosyada geçerli risk maddesi bulunamadı; mevcut kütüphane silinmedi.' });
+            }
+
+            if (isRawMode && items.length > 0) {
+                backupFile = createPreBulkUpdateBackup(mode === 'replace_all' ? 'isg_pre_bulk_replace' : 'isg_pre_bulk_update');
             }
 
             // Build in-memory lookup Set once for O(N) duplicate checking in insert_only mode
@@ -779,8 +792,10 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
                 : null;
 
             const tx = db.transaction(() => {
+                const keptIds = mode === 'replace_all' ? new Set() : null;
+
                 for (const it of items) {
-                    if (mode === 'upsert') {
+                    if (mode === 'upsert' || mode === 'replace_all') {
                         let existing = null;
                         const recId = parseInt(it.id, 10);
                         if (Number.isInteger(recId) && recId > 0) {
@@ -794,6 +809,13 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
                             ) || null;
                         }
                         if (existing) {
+                            if (keptIds) {
+                                if (keptIds.has(existing.id)) {
+                                    skippedDuplicate++;
+                                    continue;
+                                }
+                                keptIds.add(existing.id);
+                            }
                             if (!isLibraryRowChanged(existing, it)) {
                                 skippedUnchanged++;
                                 continue;
@@ -821,7 +843,7 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
                             continue;
                         }
                         const calc = calcLMatrix(it.initial_prob, it.initial_sev, it.target_prob, it.target_sev, it.deadline);
-                        insertLibraryStmt.run(
+                        const info = insertLibraryStmt.run(
                             it.activity, it.sub_activity, it.danger,
                             it.risk_effect || '-', it.consequence || it.risk_effect || '-', it.affected || 'Çalışanlar',
                             it.existing_measure || 'Yok',
@@ -830,6 +852,7 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
                             calc.tProb, calc.tSev, calc.tScore, calc.tPriority, calc.tLevel,
                             it.responsible || 'İşveren Vekili, İş Güvenliği Uzmanı', calc.deadline
                         );
+                        if (keptIds) keptIds.add(Number(info.lastInsertRowid));
                         inserted++;
                         continue;
                     }
@@ -852,19 +875,39 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
                     existingKeySet.add(dupKey);
                     inserted++;
                 }
+
+                if (mode === 'replace_all') {
+                    if (!keptIds || keptIds.size === 0) {
+                        const emptyErr = new Error('Dosyada geçerli risk maddesi bulunamadı; mevcut kütüphane silinmedi.');
+                        emptyErr.statusCode = 400;
+                        throw emptyErr;
+                    }
+                    const allIds = db.prepare('SELECT id FROM risk_library').all().map((r) => r.id);
+                    for (const id of allIds) {
+                        if (!keptIds.has(id)) {
+                            clearCompanyRiskLibraryRefStmt.run(id);
+                            deletePackageItemLibraryRefStmt.run(id);
+                            deleteLibraryByIdStmt.run(id);
+                            deleted++;
+                        }
+                    }
+                }
             });
             tx();
 
             const totalLibrary = db.prepare('SELECT COUNT(*) as c FROM risk_library').get().c;
-            const message = mode === 'upsert'
-                ? `${updated} madde güncellendi, ${inserted} yeni madde eklendi.${skippedUnchanged > 0 ? ` (${skippedUnchanged} değişiklik olmayan madde atlandı)` : ''}`
-                : `${inserted} yeni madde kütüphaneye eklendi.${skippedDuplicate > 0 ? ` (${skippedDuplicate} mükerrer madde atlandı)` : ''}`;
+            const message = mode === 'replace_all'
+                ? `Kütüphane tamamen güncellendi: ${deleted} eski madde silindi, ${updated} madde güncellendi, ${inserted} yeni madde eklendi.${skippedUnchanged > 0 ? ` (${skippedUnchanged} değişiklik olmayan madde atlandı)` : ''}`
+                : (mode === 'upsert'
+                    ? `${updated} madde güncellendi, ${inserted} yeni madde eklendi.${skippedUnchanged > 0 ? ` (${skippedUnchanged} değişiklik olmayan madde atlandı)` : ''}`
+                    : `${inserted} yeni madde kütüphaneye eklendi.${skippedDuplicate > 0 ? ` (${skippedDuplicate} mükerrer madde atlandı)` : ''}`);
 
             res.json({
                 success: true,
                 mode,
                 inserted,
                 updated,
+                deleted,
                 skipped_unchanged: skippedUnchanged,
                 skipped_duplicate: skippedDuplicate,
                 skipped_invalid: skippedInvalid,
@@ -873,6 +916,9 @@ function registerAuthAndAuthorRoutes(app, db, normalizeTr) {
                 message
             });
         } catch (err) {
+            if (err && err.statusCode === 400) {
+                return res.status(400).json({ error: err.message });
+            }
             const msg = err && err.code === 'ENOENT'
                 ? 'Python 3 bulunamadı. Sunucuda Python 3 kurup "Add Python to PATH" seçeneğini işaretleyin (veya .env dosyasına PYTHON_BIN=C:\\...\\python.exe ekleyin).'
                 : err.message;
