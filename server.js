@@ -1068,7 +1068,6 @@ app.post('/api/bilge/recommend-company', async (req, res) => {
     try {
         const companyId = parseInt(req.body && req.body.companyId, 10) || 0;
         const description = String((req.body && req.body.description) || '').trim();
-        const limit = Math.max(5, Math.min(80, parseInt(req.body && req.body.limit, 10) || 30));
         const includeEmergency = req.body && req.body.includeEmergency !== false;
 
         if (description.length < 5) {
@@ -1110,7 +1109,7 @@ app.post('/api/bilge/recommend-company', async (req, res) => {
                 aiRes = await fetch(`${BILGE_AI_URL}/search`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ query: clause, top_k: Math.max(limit, 30), min_score: 0.15 }),
+                    body: JSON.stringify({ query: clause, top_k: 200, min_score: 0.35 }),
                     signal: AbortSignal.timeout(30000)
                 });
             } catch (_) {
@@ -1200,9 +1199,7 @@ app.post('/api/bilge/recommend-company', async (req, res) => {
             }
         }
 
-        const mainLimit = Math.max(1, limit - emergencyItems.length);
         for (const r of ranked) {
-            if (items.length >= mainLimit) break;
             const row = rowMap.get(r.id);
             if (!row || isExcluded(row) || usedIds.has(row.id)) continue;
             usedIds.add(row.id);
@@ -1230,8 +1227,8 @@ app.post('/api/bilge/recommend-company', async (req, res) => {
 
         res.json({
             ok: true,
-            items: items.slice(0, limit),
-            total: Math.min(items.length, limit),
+            items,
+            total: items.length,
             clauses_used: clauses.length,
             elapsed_ms: Date.now() - t0,
             model: modelName

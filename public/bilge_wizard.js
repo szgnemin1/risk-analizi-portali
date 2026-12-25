@@ -80,15 +80,7 @@
                                 <input type="checkbox" id="bilgeIncludeEmergency" checked class="w-4 h-4 rounded accent-purple-600">
                                 <span>Temel Acil Durum maddelerini de dahil et</span>
                             </label>
-                            <div class="flex items-center gap-2 text-xs">
-                                <span class="font-bold text-slate-600">Öneri sayısı:</span>
-                                <select id="bilgeRecommendLimit" class="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800">
-                                    <option value="15">15 madde</option>
-                                    <option value="30" selected>30 madde</option>
-                                    <option value="45">45 madde</option>
-                                    <option value="60">60 madde</option>
-                                </select>
-                            </div>
+                            <span class="text-[11px] font-semibold text-purple-700">İlgili tüm maddeler otomatik getirilir</span>
                         </div>
 
                         <div id="bilgeWizardErrorBox" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold"></div>
@@ -324,7 +316,6 @@
             return;
         }
 
-        const limit = parseInt(document.getElementById('bilgeRecommendLimit')?.value || '30', 10) || 30;
         const includeEmergency = !!document.getElementById('bilgeIncludeEmergency')?.checked;
 
         if (errBox) errBox.classList.add('hidden');
@@ -340,7 +331,6 @@
                 body: JSON.stringify({
                     companyId: wizardCompanyId || 0,
                     description: desc,
-                    limit,
                     includeEmergency
                 })
             });
