@@ -1097,31 +1097,6 @@
                                     <input type="email" id="abEmail" value="" class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 text-xs text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="firma@mail.com">
                                 </div>
 
-                                <!-- Otomatik Sektörel Risk Paketi Eşleşme Bildirimi -->
-                                <div class="col-span-1 md:col-span-2 lg:col-span-3" id="abMatchedSectorPackageContainer">
-                                    <div id="abMatchedSectorPackageBox" class="hidden p-3 rounded-xl bg-gradient-to-r from-emerald-950/70 via-indigo-950/60 to-slate-900 border border-emerald-500/50 text-xs shadow-md">
-                                        <div class="flex items-center justify-between gap-3 flex-wrap">
-                                            <div class="flex items-center gap-2.5">
-                                                <div class="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-base">📦</div>
-                                                <div>
-                                                    <div class="font-black text-emerald-300 text-xs flex items-center gap-1.5">
-                                                        <span>NACE'ye Göre Eşleşen Hazır Risk Paketi:</span>
-                                                        <span id="abMatchedPkgName" class="text-white underline font-extrabold">-</span>
-                                                    </div>
-                                                    <div class="text-[11px] text-slate-300 mt-0.5" id="abMatchedPkgDesc">-</div>
-                                                </div>
-                                            </div>
-                                            <div class="flex items-center gap-2.5">
-                                                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-900/60 border border-emerald-500/50 text-emerald-200 font-bold" id="abMatchedPkgCountBadge">0 Madde</span>
-                                                <label class="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-emerald-100 bg-emerald-900/50 hover:bg-emerald-900/80 px-2.5 py-1.5 rounded-lg border border-emerald-500/50 transition">
-                                                    <input type="checkbox" id="abAutoLoadSectorPackage" checked class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
-                                                    <span>Risk Analizine Ön Yüklü Ekle</span>
-                                                </label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
                                 <!-- Vergi Dairesi ve Vergi No kaldırıldı (arka plan uyumluluğu için gizli tutuluyor) -->
                                 <input type="hidden" id="abTaxOffice" value="">
                                 <input type="hidden" id="abTaxNo" value="">
@@ -5954,11 +5929,9 @@
             if (!val || val.length < 2) {
                 const drop = document.getElementById('abNaceDropdown');
                 if (drop) drop.classList.add('hidden');
-                checkAndPreviewNaceSectorPackage('');
                 return;
             }
             const clean = val.trim();
-            checkAndPreviewNaceSectorPackage(clean);
             debounceAbNace = setTimeout(async () => {
                 try {
                     const res = await fetch(`${API}/nace?q=${encodeURIComponent(clean)}&limit=10`);
@@ -5998,35 +5971,9 @@
             }, 250);
         }
 
-        async function checkAndPreviewNaceSectorPackage(naceCode) {
-            const box = document.getElementById('abMatchedSectorPackageBox');
-            if (!box) return;
-            if (!naceCode || String(naceCode).trim().length < 2) {
-                box.classList.add('hidden');
-                return;
-            }
-            try {
-                const res = await fetch(`${API}/sector-packages/match?nace=${encodeURIComponent(String(naceCode).trim())}`);
-                if (!res.ok) return;
-                const data = await res.json();
-                if (data.matched && data.package) {
-                    const nameEl = document.getElementById('abMatchedPkgName');
-                    const descEl = document.getElementById('abMatchedPkgDesc');
-                    const cntEl = document.getElementById('abMatchedPkgCountBadge');
-                    if (nameEl) nameEl.textContent = data.package.name;
-                    if (descEl) descEl.textContent = `${data.package.description || 'Hazır Sektör Paketi'} (Acil Durumlar + İşin Riskleri)`;
-                    if (cntEl) cntEl.textContent = `${data.package.item_count || 0} Madde`;
-                    box.classList.remove('hidden');
-                } else {
-                    box.classList.add('hidden');
-                }
-            } catch (_) {}
-        }
-
         function applyNaceSelectionToAnaBilgi(item) {
             if (!item) return;
             document.getElementById('abNace').value = item.code;
-            checkAndPreviewNaceSectorPackage(item.code);
             const actHidden = document.getElementById('abActivity');
             if (actHidden) actHidden.value = item.description || '';
             const actDisp = document.getElementById('abActivityDisplay');
@@ -7306,7 +7253,6 @@
             if (actHidden) actHidden.value = actVal;
             const actDisp = document.getElementById('abActivityDisplay');
             if (actDisp) actDisp.innerText = actVal || 'NACE koduna göre otomatik belirlenir';
-            checkAndPreviewNaceSectorPackage(c.nace_code);
 
             document.getElementById('abAddressSantiye').value = c.address_santiye || c.address_merkez || '';
             document.getElementById('abAddressMerkez').value = c.address_merkez || '';
@@ -7769,7 +7715,6 @@
                 name: name,
                 sgk_sicil_no: document.getElementById('abSgk').value.trim(),
                 nace_code: document.getElementById('abNace').value.trim(),
-                auto_load_sector_package: document.getElementById('abAutoLoadSectorPackage') ? document.getElementById('abAutoLoadSectorPackage').checked : true,
                 hazard_class: document.getElementById('abHazard').value.trim(),
                 workplace_type: document.getElementById('abActivity').value.trim(),
                 address_santiye: document.getElementById('abAddressSantiye').value.trim(),
@@ -7922,12 +7867,6 @@
                     if (sel) sel.value = activeCompanyId;
                     updateActiveCompanyUI();
                     await loadStats();
-
-                    if (resultData && resultData.auto_loaded_package && resultData.auto_loaded_package.inserted > 0) {
-                        if (typeof showOfficeToast === 'function') {
-                            showOfficeToast(`📦 "${resultData.auto_loaded_package.package_name}" hazır risk paketi (${resultData.auto_loaded_package.inserted} madde) ön yüklendi!`);
-                        }
-                    }
 
                     // Otomatik olarak 2. Adım: Risk Analizi Hazırlama ekranına geç
                     switchTab('risks');

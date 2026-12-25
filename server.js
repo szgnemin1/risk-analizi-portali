@@ -459,21 +459,9 @@ app.post('/api/companies', (req, res) => {
             insertAdep.run(newId, m.code);
         }
 
-        // Auto load matched sector package if NACE code is present and requested
-        let autoPkg = null;
-        if (b.nace_code && b.auto_load_sector_package !== false) {
-            try {
-                const { autoLoadSectorPackageForCompany } = require('./office_features_routes');
-                autoPkg = autoLoadSectorPackageForCompany(newId, b.nace_code, db, normalizeTr, false);
-            } catch (pkgErr) {
-                console.error('Auto sector package error:', pkgErr);
-            }
-        }
-
         res.json({
             id: newId,
-            message: 'Firma başarıyla oluşturuldu' + (autoPkg && autoPkg.inserted > 0 ? ` ve "${autoPkg.package_name}" risk paketi (${autoPkg.inserted} madde) ön yüklendi.` : ''),
-            auto_loaded_package: autoPkg
+            message: 'Firma başarıyla oluşturuldu'
         });
     } catch (err) {
         console.error('Create company error:', err);
@@ -487,21 +475,9 @@ app.put('/api/companies/:id', (req, res) => {
         const id = parseInt(req.params.id, 10);
         updateCompanyAllFields(id, b);
 
-        let autoPkg = null;
-        if (b.nace_code && (b.auto_load_sector_package === true || (b.auto_load_sector_package !== false && b.nace_code))) {
-            try {
-                const { autoLoadSectorPackageForCompany } = require('./office_features_routes');
-                // If company has 0 risks or explicit auto_load requested
-                autoPkg = autoLoadSectorPackageForCompany(id, b.nace_code, db, normalizeTr, false);
-            } catch (pkgErr) {
-                console.error('Auto sector package error on update:', pkgErr);
-            }
-        }
-
         res.json({
             id: id,
-            message: 'Firma başarıyla güncellendi' + (autoPkg && autoPkg.inserted > 0 ? ` ve "${autoPkg.package_name}" risk paketi (${autoPkg.inserted} madde) ön yüklendi.` : ''),
-            auto_loaded_package: autoPkg
+            message: 'Firma başarıyla güncellendi'
         });
     } catch (err) {
         console.error('Update company error:', err);

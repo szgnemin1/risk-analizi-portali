@@ -347,23 +347,6 @@
         listEl.innerHTML = '<div class="p-6 text-center"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Sektör paketleri ve faaliyetler yükleniyor...</div>';
         document.getElementById('sectorPackageImportModal')?.classList.remove('hidden');
         try {
-            let matchedPkg = null;
-            let companyNace = '';
-            try {
-                const compRes = await fetch(`/api/companies/${compId}`);
-                if (compRes.ok) {
-                    const compData = await compRes.json();
-                    companyNace = (compData.nace_code || '').trim();
-                    if (companyNace) {
-                        const mRes = await fetch(`/api/sector-packages/match?nace=${encodeURIComponent(companyNace)}`);
-                        if (mRes.ok) {
-                            const mData = await mRes.json();
-                            if (mData.matched && mData.package) matchedPkg = mData.package;
-                        }
-                    }
-                }
-            } catch (_) {}
-
             const [pkgRes, actRes] = await Promise.all([
                 fetch('/api/sector-packages'),
                 fetch('/api/library/activities')
@@ -376,27 +359,6 @@
             })).filter(a => a.name);
 
             let html = '';
-
-            // 0. Prominently Highlighted NACE Matched Package (if found)
-            if (matchedPkg) {
-                html += `
-                    <div class="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-950 via-indigo-950 to-[#111218] border-2 border-emerald-500 shadow-xl flex items-center justify-between gap-3 mb-3">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-emerald-500 text-slate-950 flex items-center gap-1">
-                                    <i class="fa-solid fa-star"></i> NACE Kodunuza Özel Önerilen Paket
-                                </span>
-                                <span class="text-[10px] font-mono text-emerald-300 font-bold">NACE: ${esc(companyNace)}</span>
-                            </div>
-                            <div class="font-black text-sm text-white mt-1">📦 ${esc(matchedPkg.name)}</div>
-                            <div class="text-[11px] text-slate-300 mt-0.5">${esc(matchedPkg.description || '')} • <strong class="text-emerald-400">${matchedPkg.item_count} risk maddesi</strong> (Acil Durumlar + İşin Riskleri)</div>
-                        </div>
-                        <button onclick="importSectorPackageToCompany(${matchedPkg.id})" class="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs whitespace-nowrap shadow-lg flex items-center gap-1.5 transition transform hover:scale-105">
-                            <i class="fa-solid fa-cloud-arrow-down text-sm"></i> Matrise Ön Yükle
-                        </button>
-                    </div>
-                `;
-            }
 
             // 1. Author's Custom Sector Packages
             html += `<div class="space-y-2 pb-3 border-b border-[#262a36]">

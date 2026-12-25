@@ -93,112 +93,6 @@ function isUserActivelyOnVacation(userRow) {
     return true;
 }
 
-function matchNaceToSectorPackage(naceCode, database) {
-    if (!naceCode || !database) return null;
-    const digits = String(naceCode).replace(/[^0-9]/g, '');
-    if (digits.length < 2) return null;
-    const p2 = digits.slice(0, 2);
-    const p4 = digits.length >= 4 ? digits.slice(0, 4) : p2;
-    const p6 = digits.length >= 6 ? digits.slice(0, 6) : p4;
-
-    let targetName = null;
-
-    // 1. Akaryakıt & Enerji
-    if (p6.startsWith('4730') || p4 === '4730') targetName = 'Akaryakıt İstasyonu & LPG Otogaz Satış Tesisleri';
-    else if (p6 === '432104') targetName = 'Güneş Enerjisi Santralleri (GES) Kurulum & Montaj';
-    else if (p6 === '351105') targetName = 'Rüzgar Enerjisi Santralleri (RES) & Türbin Bakımı';
-    else if (p4 === '4321') targetName = 'Elektrik Taahhüt, Bina Tesisatı & Pano Montajı';
-    else if (['3512', '3513'].includes(p4) || p2 === '35') targetName = 'Trafo, Yüksek Gerilim Şalt Sahası & Dağıtım Şebekesi';
-
-    // 2. Otomotiv & Servis
-    else if (p6 === '452001') targetName = 'Oto Mekanik Bakım & Tamir Servisi (Oto Sanayi)';
-    else if (p6 === '452002') targetName = 'Oto Kaporta, Şasi Düzeltme & Oto Boyama Servisleri';
-    else if (p6 === '452003') targetName = 'Oto Lastik Tamir, Değişim, Balans & Rot Ayarı';
-    else if (p6 === '452004') targetName = 'Oto Yıkama, Kuaför & Detaylı Araç Temizliği';
-    else if (p4 === '4520' || ['29', '30'].includes(p2)) targetName = 'Oto Mekanik Bakım & Tamir Servisi (Oto Sanayi)';
-
-    // 3. İnşaat & Yapı
-    else if (p4 === '4120' && (p6 === '412001' || p6 === '412003')) targetName = 'Tarihi Eser Restorasyonu & Yapı Güçlendirme';
-    else if (['4331', '4332', '4333', '4334'].includes(p4)) targetName = 'İç Mekan, Dekorasyon & İnce İnşaat İşleri';
-    else if (['4311', '4312'].includes(p4)) targetName = 'Bina Yıkımı, Hafriyat & Asbest Söküm İşleri';
-    else if (['4329', '4391'].includes(p4)) targetName = 'İzolasyon, Yalıtım & Çatı Kaplama İşleri';
-    else if (['2511', '4399'].includes(p4)) targetName = 'Çelik Konstrüksiyon & Prefabrik Yapı Montajı';
-    else if (p2 === '42') targetName = 'Yol, Asfalt, Köprü & Altyapı İnşaatı';
-    else if (p2 === '41') targetName = 'Bina İnşaatı & Şantiye (Kaba Yapı İşleri)';
-    else if (p2 === '43') targetName = 'İç Mekan, Dekorasyon & İnce İnşaat İşleri';
-
-    // 4. Sağlık & Bakım
-    else if (['4773', '4646'].includes(p4)) targetName = 'Eczaneler & Tıbbi İlaç Depoları';
-    else if (['7500', '4776'].includes(p4)) targetName = 'Veteriner Klinikleri, Hayvan Hastaneleri & Pet Shop';
-    else if (p6 === '869001') targetName = 'Tıbbi Biyokimya & Tanı Laboratuvarları';
-    else if (['86', '87', '88'].includes(p2)) targetName = 'Hastaneler, Tıp Merkezleri & Muayenehaneler';
-
-    // 5. Hizmet, Spor & Turizm
-    else if (p4 === '9602') targetName = 'Kuaför, Berber & Güzellik Salonları';
-    else if (p4 === '9601') targetName = 'Kuru Temizleme, Çamaşırhane & Ütüleme Tesisleri';
-    else if (['9311', '9313'].includes(p4) || p2 === '93') targetName = 'Spor Salonu, Fitness & Yüzme Havuzu Tesisleri';
-    else if (p2 === '55') targetName = 'Otel, Tatil Köyü & Konaklama Tesisleri';
-    else if (p4 === '8010' || p2 === '80') targetName = 'Özel Güvenlik Hizmetleri (Bina, AVM & Tesis Koruma)';
-    else if (['6832', '8110'].includes(p4) || p2 === '68') targetName = 'Site, Apartman & Tesis Yönetimi';
-    else if (p4 === '8130') targetName = 'Bahçe Düzenleme, Peyzaj & Fidanlık Hizmetleri';
-
-    // 6. Bilişim & Danışmanlık
-    else if (['6201', '6202', '6311'].includes(p4) || ['62', '63'].includes(p2)) targetName = 'Yazılım, Bilişim & Veri Merkezi (Data Center)';
-    else if (['7111', '7112'].includes(p4)) targetName = 'Mühendislik, Mimarlık & Projelendirme Ofisleri';
-    else if (p4 === '7120') targetName = 'Tahribatsız Muayene (NDT) & Kalite Kontrol Laboratuvarı';
-    else if (['58', '59', '60', '64', '65', '66', '69', '70', '72', '73', '74', '78', '82'].includes(p2)) targetName = 'Mali Müşavirlik, Hukuk & Genel İdari Büro Hizmetleri';
-
-    // 7. Gıda & Yeme-İçme
-    else if (p4 === '1071') targetName = 'Fırıncılık, Ekmek & Unlu Mamuller İmalatı';
-    else if (p6.startsWith('561004') || p4 === '5630') targetName = 'Kafe, Pastane, Bar & İçecek Sunum İşletmeleri';
-    else if (p2 === '56') targetName = 'Restoran, Lokanta, Tabldot & Yemekhane Hizmetleri';
-    else if (['10', '11'].includes(p2)) targetName = 'Endüstriyel Gıda Üretim & Vakumlu Paketleme Fabrikaları';
-
-    // 8. Ağaç & Mobilya
-    else if (p4 === '1610') targetName = 'Kereste Fabrikası, Hızarhane & Bıçkı Tesisleri';
-    else if (['16', '31'].includes(p2)) targetName = 'Mobilya İmalatı, Ahşap Doğrama & Montaj Atölyeleri';
-
-    // 9. Metal & Makine
-    else if (p4 === '2562') targetName = 'Talaşlı İmalat, CNC, Torna & Freze Atölyeleri';
-    else if (p4 === '2550') targetName = 'Kaynak, Metal Kesme & Sac Şekillendirme';
-    else if (p4 === '2561') targetName = 'Metal Kaplama, Galvaniz & Polisaj İşleri';
-    else if (p2 === '24') targetName = 'Dökümhane & Metal Ergitme Tesisleri';
-    else if (['25', '28'].includes(p2)) targetName = 'Talaşlı İmalat, CNC, Torna & Freze Atölyeleri';
-
-    // 10. Tekstil & Deri
-    else if (['13', '14', '15'].includes(p2)) targetName = 'Konfeksiyon, Dikiş & Hazır Giyim Atölyeleri';
-
-    // 11. Depolama & Nakliye
-    else if (p4 === '5210') targetName = 'Lojistik Depo, Antrepo, Ambar & Raf Sistemleri';
-    else if (p4 === '4939') targetName = 'Personel, Okul & Öğrenci Servis Taşımacılığı';
-    else if (['5222', '5224'].includes(p4)) targetName = 'Konteyner Sahası, Liman & Ağır Yük Elleçleme';
-    else if (['49', '50', '51', '52', '53'].includes(p2)) targetName = 'Karayolu Nakliye, Taşımacılık & Kargo Dağıtım';
-
-    // 12. Ticaret & Market
-    else if (p4 === '4711') targetName = 'Süpermarket, Hipermarket & Gıda Perakendeciliği';
-    else if (['46', '47'].includes(p2)) targetName = 'Toptan & Perakende Mağazacılık (Giyim, Züccaciye, Yapı)';
-
-    // 13. Kimya & Plastik
-    else if (['2221', '2222', '2229'].includes(p4)) targetName = 'Plastik Enjeksiyon, Ekstrüzyon & Şişirme Atölyeleri';
-    else if (['2211', '2219'].includes(p4)) targetName = 'Kauçuk & Lastik Parça İmalatı';
-    else if (['19', '20', '21'].includes(p2)) targetName = 'Kimyasal İmalat, Mum & Parafin Ürünleri Üretimi';
-
-    // 14. Tarım & Hayvancılık
-    else if (p4 === '0147') targetName = 'Tavuk Çiftliği & Kanatlı Hayvan Yetiştiriciliği';
-    else if (['01', '02', '03'].includes(p2)) targetName = 'Bahçe Düzenleme, Peyzaj & Fidanlık Hizmetleri';
-
-    else targetName = 'Mali Müşavirlik, Hukuk & Genel İdari Büro Hizmetleri';
-
-    if (!targetName) return null;
-    const pkg = database.prepare(`
-        SELECT p.id, p.name, p.description,
-               (SELECT COUNT(*) FROM sector_package_items spi WHERE spi.package_id = p.id) as item_count
-        FROM sector_packages p
-        WHERE p.name = ?
-    `).get(targetName);
-    return pkg || null;
-}
-
 function importLibraryRisksToCompany(database, normFn, companyId, libIds) {
     if (!Array.isArray(libIds) || libIds.length === 0) return { inserted: 0, skipped: 0 };
     const norm = normFn || ((s) => String(s || '').toLowerCase().trim());
@@ -247,24 +141,6 @@ function importLibraryRisksToCompany(database, normFn, companyId, libIds) {
     });
     tx();
     return { inserted, skipped };
-}
-
-function autoLoadSectorPackageForCompany(companyId, naceCode, database, normFn, force = false) {
-    if (!companyId || !naceCode || !database) return null;
-    const existingCount = database.prepare('SELECT COUNT(*) as cnt FROM company_risks WHERE company_id = ?').get(companyId)?.cnt || 0;
-    if (existingCount > 0 && !force) {
-        return null;
-    }
-    const pkg = matchNaceToSectorPackage(naceCode, database);
-    if (!pkg) return null;
-    const libIds = database.prepare('SELECT library_risk_id FROM sector_package_items WHERE package_id = ?').all(pkg.id).map(r => r.library_risk_id);
-    const result = importLibraryRisksToCompany(database, normFn, companyId, libIds);
-    return {
-        package_id: pkg.id,
-        package_name: pkg.name,
-        inserted: result.inserted,
-        skipped: result.skipped
-    };
 }
 
 function registerOfficeFeatureRoutes(app, db, normalizeTr, requireRole, calcLMatrix) {
@@ -680,43 +556,6 @@ function registerOfficeFeatureRoutes(app, db, normalizeTr, requireRole, calcLMat
         }
     });
 
-    // Live NACE to sector package match endpoint
-    app.get('/api/sector-packages/match', (req, res) => {
-        try {
-            const nace = req.query.nace || '';
-            const pkg = matchNaceToSectorPackage(nace, db);
-            if (!pkg) return res.json({ matched: false });
-            res.json({ matched: true, package: pkg });
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
-    // Auto-load NACE-matched package to company
-    app.post('/api/companies/:id/risks/auto-load-nace', requireRole('admin', 'author', 'user'), (req, res) => {
-        try {
-            const companyId = parseInt(req.params.id, 10);
-            const comp = db.prepare('SELECT * FROM companies WHERE id = ?').get(companyId);
-            if (!comp) return res.status(404).json({ error: 'Firma bulunamadı.' });
-            const nace = (req.body.nace_code || comp.nace_code || '').trim();
-            if (!nace) return res.status(400).json({ error: 'Firmanın NACE kodu bulunamadı.' });
-            const force = !!req.body.force;
-            const result = autoLoadSectorPackageForCompany(companyId, nace, db, normalizeTr, force);
-            if (!result) {
-                return res.status(400).json({
-                    error: 'Eşleşen paket bulunamadı veya firmanın risk matrisi zaten dolu (üzerine eklemek için force: true gönderin).'
-                });
-            }
-            res.json({
-                success: true,
-                message: `"${result.package_name}" sektör paketinden ${result.inserted} madde (Acil Durumlar + İşin Riskleri) matrise yüklendi.`,
-                ...result
-            });
-        } catch (err) {
-            res.status(500).json({ error: err.message });
-        }
-    });
-
     // Specialist read packages & one-click import
     app.get('/api/sector-packages', requireRole('admin', 'author', 'user'), (req, res) => {
         try {
@@ -937,7 +776,5 @@ module.exports = {
     createVacationInterceptMiddleware,
     expireVacationsIfNeeded,
     isUserActivelyOnVacation,
-    getTodayStr,
-    matchNaceToSectorPackage,
-    autoLoadSectorPackageForCompany
+    getTodayStr
 };
