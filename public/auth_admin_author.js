@@ -523,6 +523,8 @@
             alert(`✅ ${data.message}`);
             document.getElementById('authorDirectAddForm')?.reset();
             loadAuthorStats();
+            if (typeof window.loadStats === 'function') window.loadStats();
+            if (typeof window.loadActivities === 'function') window.loadActivities();
         } catch (err) {
             alert('Hata: ' + err.message);
         }
@@ -625,6 +627,8 @@
             }
             input.value = '';
             loadAuthorStats();
+            if (typeof window.loadStats === 'function') window.loadStats();
+            if (typeof window.loadActivities === 'function') window.loadActivities();
         } catch (err) {
             if (resultBox) {
                 resultBox.className = 'p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-bold';

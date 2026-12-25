@@ -357,7 +357,7 @@
 
                 <!-- Hidden legacy stats & summary IDs so existing JS functions never throw null errors -->
                 <div class="hidden">
-                    <span id="statRiskCount">4.382</span>
+                    <span id="statRiskCount">-</span>
                     <span id="statActivityCount">124</span>
                     <span id="statAdepCount">20</span>
                     <span id="statNaceCount">6.454</span>
@@ -1898,7 +1898,7 @@
                     </button>
                     <button onclick="switchRiskSubTab('library')" id="subtab-library-btn" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center gap-2">
                         <i class="fa-solid fa-book-open"></i>
-                        <span>Risk Kütüphanesinden Matrise Çek (4.382 Hazır Madde — <span class="text-[11px] opacity-80">Salt Okunur</span>)</span>
+                        <span>Risk Kütüphanesinden Matrise Çek (<span id="subtabLibraryRiskCount">-</span> Hazır Madde — <span class="text-[11px] opacity-80">Salt Okunur</span>)</span>
                     </button>
                     <button onclick="openSectorPackageImportModal()" class="py-2 px-4 rounded-lg text-xs font-extrabold transition bg-amber-600 hover:bg-amber-700 text-white flex items-center justify-center gap-1.5 shadow-sm">
                         <i class="fa-solid fa-boxes-stacked"></i>
@@ -2055,7 +2055,7 @@
                             </select>
                             <div class="relative flex-1 min-w-[200px]">
                                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-                                <input type="text" id="librarySearchInput" oninput="onLibrarySearchInput()" placeholder="4.382 hazır madde içinde ara (Tehlike, risk, önlem, faaliyet)..." class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 font-medium">
+                                <input type="text" id="librarySearchInput" oninput="onLibrarySearchInput()" placeholder="Hazır maddeler içinde ara (Tehlike, risk, önlem, faaliyet)..." class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 font-medium">
                                 <button id="libraryClearSearchBtn" onclick="clearLibrarySearch()" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs p-0.5 rounded-full" title="Aramayı Temizle">
                                     <i class="fa-solid fa-circle-xmark"></i>
                                 </button>
@@ -3103,7 +3103,7 @@
                 <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
                     <div>
                         <span class="font-bold text-amber-950 block text-xs">Veritabanı Yedeği (.db)</span>
-                        <p class="text-amber-800 text-[11px] mt-0.5">Tüm firma, personel ve 4.382 risk maddesi tek bir SQLite dosyasındadır.</p>
+                        <p class="text-amber-800 text-[11px] mt-0.5">Tüm firma, personel ve <span id="adminDbRiskCount">-</span> risk maddesi tek bir SQLite dosyasındadır.</p>
                     </div>
                     <a href="/api/backup/database" target="_blank" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold shadow-sm transition flex items-center gap-1.5">
                         <i class="fa-solid fa-download"></i> Yedek İndir
@@ -3827,15 +3827,23 @@
             try {
                 const res = await fetch(`${API}/stats`);
                 const data = await res.json();
+                const riskCountStr = (data.risk_count || 0).toLocaleString('tr-TR');
                 document.getElementById('statCompanyCount').innerText = data.company_count;
-                document.getElementById('statRiskCount').innerText = data.risk_count.toLocaleString();
+                document.getElementById('statRiskCount').innerText = riskCountStr;
+                const subtabLib = document.getElementById('subtabLibraryRiskCount');
+                if (subtabLib) subtabLib.innerText = riskCountStr;
+                const adminDbLib = document.getElementById('adminDbRiskCount');
+                if (adminDbLib) adminDbLib.innerText = riskCountStr;
+                const libSearch = document.getElementById('librarySearchInput');
+                if (libSearch) libSearch.placeholder = `${riskCountStr} hazır madde içinde ara (Tehlike, risk, önlem, faaliyet)...`;
                 document.getElementById('statActivityCount').innerText = `${data.activity_count} Faaliyet Alanı`;
-                document.getElementById('statNaceCount').innerText = data.nace_count.toLocaleString();
+                document.getElementById('statNaceCount').innerText = data.nace_count.toLocaleString('tr-TR');
                 document.getElementById('statAdepCount').innerText = data.adep_count || 17;
             } catch (err) {
                 console.error(err);
             }
         }
+        window.loadStats = loadStats;
 
         async function loadCompanies() {
             try {
@@ -4337,7 +4345,7 @@
                 url += `&level=${encodeURIComponent(selLvl)}`;
             }
             if (mode === 'all') {
-                if (!confirm('4.383 risk maddesinin tamamı (~350 sayfa) açılacaktır. Tarayıcının render etmesi birkaç saniye sürebilir. Devam etmek istiyor musunuz?')) return;
+                if (!confirm('Tüm risk maddeleri tek raporda açılacaktır. Tarayıcının render etmesi birkaç saniye sürebilir. Devam etmek istiyor musunuz?')) return;
                 url = `${API}/companies/${activeCompanyId}/reports/risk-assessment?limit=all`;
             }
             window.open(url, '_blank');
