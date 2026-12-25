@@ -908,23 +908,28 @@ app.get('/api/risk-library', (req, res) => {
         }
 
         const excludeCompanyId = parseInt(req.query.excludeCompanyId, 10) || 0;
+        let total;
+        let rows;
         if (excludeCompanyId > 0) {
-            whereClause += ` AND NOT EXISTS (
-                SELECT 1 FROM company_risks cr
-                WHERE cr.company_id = ?
-                  AND (
-                      cr.library_risk_id = risk_library.id
-                      OR (tr_norm(cr.activity) = tr_norm(risk_library.activity) AND tr_norm(cr.danger) = tr_norm(risk_library.danger))
-                  )
-            )`;
-            params.push(excludeCompanyId);
+            const compRisks = db.prepare('SELECT library_risk_id, activity, danger FROM company_risks WHERE company_id = ?').all(excludeCompanyId);
+            const exclIds = new Set();
+            const exclKeys = new Set();
+            for (const cr of compRisks) {
+                if (cr.library_risk_id != null) exclIds.add(cr.library_risk_id);
+                exclKeys.add(`${normalizeTr(cr.activity)}|||${normalizeTr(cr.danger)}`);
+            }
+            const allRows = db.prepare(`SELECT * FROM risk_library ${whereClause} ORDER BY tr_norm(activity) ASC, tr_norm(COALESCE(sub_activity, activity)) ASC, id ASC`).all(...params);
+            const filtered = allRows.filter((r) => !exclIds.has(r.id) && !exclKeys.has(`${normalizeTr(r.activity)}|||${normalizeTr(r.danger)}`));
+            total = filtered.length;
+            rows = filtered.slice(offset, offset + limit);
+        } else {
+            const countRow = db.prepare(`SELECT COUNT(*) as total FROM risk_library ${whereClause}`).get(...params);
+            total = countRow.total;
+            rows = db.prepare(`SELECT * FROM risk_library ${whereClause} ORDER BY tr_norm(activity) ASC, tr_norm(COALESCE(sub_activity, activity)) ASC, id ASC LIMIT ? OFFSET ?`).all(...params, limit, offset);
         }
 
-        const countRow = db.prepare(`SELECT COUNT(*) as total FROM risk_library ${whereClause}`).get(...params);
-        const rows = db.prepare(`SELECT * FROM risk_library ${whereClause} ORDER BY tr_norm(activity) ASC, tr_norm(COALESCE(sub_activity, activity)) ASC, id ASC LIMIT ? OFFSET ?`).all(...params, limit, offset);
-
         res.json({
-            total: countRow.total,
+            total,
             items: rows,
             page,
             limit

@@ -2032,38 +2032,52 @@
                     </div>
                 </div>
 
-                <!-- SUB-TAB B: LIBRARY BROWSER (SIMPLIFIED, READ-ONLY, HIDES ALREADY-PULLED ITEMS) -->
-                <div id="riskSubTab-library" class="hidden space-y-3">
-                    <!-- Single Clean Toolbar -->
+                <!-- SUB-TAB B: LIBRARY BROWSER (CLASSIC 8-COL DEFAULT + SIMPLE 4-COL TOGGLE, HIDES ALREADY-PULLED ITEMS) -->
+                <div id="riskSubTab-library" class="hidden space-y-4">
+                    <!-- Read-Only Notice Banner (Classic) -->
+                    <div id="libraryReadOnlyBanner" class="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-between flex-wrap gap-2 text-xs text-blue-950">
+                        <div class="flex items-center gap-2 font-bold">
+                            <i class="fa-solid fa-lock text-blue-600 text-sm"></i>
+                            <span>BİLGİ: Ana Risk Kütüphanesinde düzenleme yapılamaz (korumalıdır). İstediğiniz maddeleri "Matrise Çek" tuşuyla firmanın matrisine aktardıktan sonra firmanın matrisinde dilediğiniz gibi düzenleyebilirsiniz.</span>
+                        </div>
+                        <button onclick="switchRiskSubTab('active')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-extrabold text-xs transition">
+                            Firmanın Matrisine Dön ➔
+                        </button>
+                    </div>
+
                     <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap gap-2.5 items-center justify-between">
-                        <div class="flex items-center gap-2 flex-1 min-w-[280px] flex-wrap sm:flex-nowrap">
-                            <div class="relative flex-1 min-w-[210px]">
-                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-sm"></i>
-                                <input type="text" id="librarySearchInput" oninput="onLibrarySearchInput()" placeholder="Hazır maddeler içinde ara (Tehlike, risk, önlem, faaliyet)..." class="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white font-medium">
-                                <button id="libraryClearSearchBtn" onclick="clearLibrarySearch()" class="hidden absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 text-xs p-0.5 rounded-full" title="Aramayı Temizle">
+                        <div class="flex items-center space-x-2 flex-1 min-w-[320px] flex-wrap md:flex-nowrap">
+                            <select id="libraryActivitySelect" onchange="onLibraryActivityChange()" class="text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 font-bold max-w-[200px]" title="Ana Faaliyet Alanı">
+                                <option value="Tümü">Tüm Faaliyet Alanları</option>
+                            </select>
+                            <select id="librarySubActivitySelect" onchange="onLibrarySubActivityChange()" class="text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-purple-500 font-bold max-w-[210px] text-purple-900" title="Alt Faaliyet Filtresi">
+                                <option value="Tümü">Tüm Alt Faaliyetler</option>
+                            </select>
+                            <div class="relative flex-1 min-w-[200px]">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                                <input type="text" id="librarySearchInput" oninput="onLibrarySearchInput()" placeholder="Hazır maddeler içinde ara (Tehlike, risk, önlem, faaliyet)..." class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 font-medium">
+                                <button id="libraryClearSearchBtn" onclick="clearLibrarySearch()" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs p-0.5 rounded-full" title="Aramayı Temizle">
                                     <i class="fa-solid fa-circle-xmark"></i>
                                 </button>
                             </div>
-                            <select id="libraryActivitySelect" onchange="onLibraryActivityChange()" class="text-xs bg-slate-50 border border-slate-300 rounded-xl py-2.5 px-3 focus:ring-2 focus:ring-indigo-500 font-bold max-w-[220px]" title="Faaliyet Seç">
-                                <option value="Tümü">Tüm Faaliyetler</option>
-                            </select>
-                            <select id="librarySubActivitySelect" onchange="onLibrarySubActivityChange()" class="hidden text-xs bg-purple-50 border border-purple-300 rounded-xl py-2.5 px-3 focus:ring-2 focus:ring-purple-500 font-bold max-w-[210px] text-purple-900" title="Alt Faaliyet Seç">
-                                <option value="Tümü">Tüm Alt Faaliyetler</option>
-                            </select>
                         </div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span id="libraryMatchCount" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-extrabold whitespace-nowrap"></span>
-                            <button onclick="importSelectedRisks()" id="importBtn" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-sm transition disabled:opacity-40 flex items-center gap-1.5 whitespace-nowrap" disabled>
-                                <i class="fa-solid fa-plus"></i>
-                                <span>Seçilenleri Ekle (<span id="selectedLibraryCount">0</span>)</span>
+                        <div class="flex items-center space-x-2 flex-wrap">
+                            <span id="libraryMatchCount" class="text-xs font-semibold text-slate-600 whitespace-nowrap"></span>
+                            <button onclick="importSelectedRisks()" id="importBtn" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition disabled:opacity-50 flex items-center space-x-1.5 whitespace-nowrap" disabled>
+                                <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                                <span>Seçilenleri Matrise Çek (<span id="selectedLibraryCount">0</span>)</span>
                             </button>
-                            <button onclick="switchRiskSubTab('active')" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-extrabold transition whitespace-nowrap">
+                            <button id="librarySimpleBackBtn" onclick="switchRiskSubTab('active')" class="hidden px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-extrabold transition whitespace-nowrap">
                                 ← Matrise Dön
                             </button>
+                            <div class="inline-flex rounded-xl border border-slate-300 bg-slate-100 p-0.5 text-[11px] font-bold" title="Görünüm Seç">
+                                <button type="button" id="libViewClassicBtn" onclick="setLibraryViewMode('classic')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white shadow-sm transition">Klasik</button>
+                                <button type="button" id="libViewSimpleBtn" onclick="setLibraryViewMode('simple')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">Sade</button>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Compact Pagination Bar -->
+                    <!-- Pagination and Info Bar -->
                     <div class="flex items-center justify-between bg-white px-4 py-2 rounded-xl border border-slate-200 text-xs text-slate-600">
                         <span id="libraryPaginationInfo" class="font-medium"></span>
                         <div class="flex items-center space-x-2">
@@ -2077,20 +2091,170 @@
                         </div>
                     </div>
 
-                    <!-- Simplified 4-Column Picker Table -->
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <!-- Active Filter Banners (Classic) -->
+                    <div id="libraryFilterBanners" class="flex flex-col gap-1.5 mb-2">
+                        <!-- SubAct Filter Banner -->
+                        <div id="subActActiveFilterBanner" class="hidden px-4 py-2 bg-purple-50 border border-purple-200 rounded-xl flex items-center justify-between text-xs text-purple-900 font-bold shadow-sm">
+                            <div class="flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center text-[10px]"><i class="fa-solid fa-filter"></i></span>
+                                <span>Alt Faaliyet Filtresi Aktif: <span id="subActActiveFilterBadge" class="bg-purple-200/90 text-purple-950 px-2 py-0.5 rounded text-xs font-black"></span></span>
+                            </div>
+                            <button type="button" onclick="clearSubActFilter()" class="text-xs text-purple-700 hover:text-purple-950 underline font-extrabold flex items-center gap-1 cursor-pointer">
+                                <i class="fa-solid fa-xmark"></i> Filtreyi Temizle
+                            </button>
+                        </div>
+
+                        <!-- Danger Filter Banner -->
+                        <div id="dangerActiveFilterBanner" class="hidden px-4 py-2 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center justify-between text-xs text-indigo-900 font-bold shadow-sm">
+                            <div class="flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px]"><i class="fa-solid fa-filter"></i></span>
+                                <span>Tehlike / Bulgu Filtresi Aktif: <span id="dangerActiveFilterBadge" class="bg-indigo-200/90 text-indigo-950 px-2 py-0.5 rounded text-xs font-black"></span></span>
+                            </div>
+                            <button type="button" onclick="clearDangerFilter()" class="text-xs text-indigo-700 hover:text-indigo-950 underline font-extrabold flex items-center gap-1 cursor-pointer">
+                                <i class="fa-solid fa-xmark"></i> Filtreyi Temizle
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="libraryTableContainer" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-visible">
                         <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-100 text-slate-700 font-black border-b border-slate-200 select-none text-[11px] uppercase tracking-wide">
+                            <thead id="libraryClassicThead" class="bg-slate-200 text-slate-800 font-bold border-b-2 border-slate-300 select-none">
+                                <tr class="bg-slate-300 text-slate-900 border-b border-slate-300 text-[10px] font-black uppercase tracking-wider">
+                                    <th rowspan="2" class="p-1.5 w-8 text-center border-r border-slate-300 bg-slate-200">
+                                        <input type="checkbox" id="masterLibraryCheckbox" onchange="toggleSelectAllLibrary(this)" title="Sayfadakilerin Tümünü Seç" class="w-3.5 h-3.5 rounded text-indigo-600 cursor-pointer">
+                                    </th>
+                                    <th colspan="2" class="text-center py-1 px-1 border-r border-slate-300 bg-slate-300 text-slate-900 font-black">
+                                        FAALİYET
+                                    </th>
+                                    <th rowspan="2" class="p-1.5 w-72 relative border-r border-slate-300 bg-slate-200 text-rose-800 font-black">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <span>TEHLİKE / BULGU (SALT OKUNUR)</span>
+                                            <button type="button" id="dangerFilterBtn" onclick="toggleDangerFilterDropdown(event)" class="px-1.5 py-0.5 rounded bg-slate-300 hover:bg-indigo-100 text-slate-700 hover:text-indigo-700 font-extrabold transition flex items-center gap-1 border border-slate-400 text-[10px] shadow-xs cursor-pointer" title="Excel Filtresi: Tehlike / Bulgu listesini aç / kapa">
+                                                <i class="fa-solid fa-filter text-[9px]"></i>
+                                                <i id="dangerFilterCaret" class="fa-solid fa-caret-down text-[8px]"></i>
+                                            </button>
+                                        </div>
+
+                                        <!-- EXCEL STYLE DROPDOWN PANEL -->
+                                        <div id="dangerFilterDropdown" onclick="event.stopPropagation()" class="hidden absolute left-0 top-full mt-1.5 w-96 bg-white rounded-2xl shadow-2xl border-2 border-indigo-300 p-3.5 z-50 text-xs font-normal text-slate-800 animate-in fade-in duration-150">
+                                            <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+                                                <span class="font-extrabold text-slate-800 flex items-center gap-1.5 text-xs">
+                                                    <i class="fa-solid fa-filter text-indigo-600"></i>
+                                                    <span>Tehlike / Bulgu Filtresi (Excel Tarzı)</span>
+                                                </span>
+                                                <button type="button" onclick="closeDangerFilterDropdown(event)" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition"><i class="fa-solid fa-xmark text-sm"></i></button>
+                                            </div>
+
+                                            <!-- Search Input inside Excel filter -->
+                                            <div class="relative my-2.5">
+                                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                                                <input type="text" id="dangerFilterSearchInput" oninput="onDangerSearchInput()" placeholder="Tehlikeler içinde ara (örn: elektrik, toz)..." class="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 font-medium">
+                                                <button type="button" id="dangerFilterClearSearch" onclick="clearDangerSearchInput()" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs"><i class="fa-solid fa-circle-xmark"></i></button>
+                                            </div>
+
+                                            <!-- Quick Selection Bar -->
+                                            <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100 text-[11px]">
+                                                <div class="flex items-center space-x-2">
+                                                    <button type="button" onclick="selectAllDangers(true)" class="text-indigo-600 hover:underline font-bold">Tümünü Seç</button>
+                                                    <span class="text-slate-300">|</span>
+                                                    <button type="button" onclick="selectAllDangers(false)" class="text-slate-500 hover:underline font-semibold">Temizle</button>
+                                                </div>
+                                                <span class="text-slate-400 font-mono text-[10px]" id="dangerFilterOptionCount">Yükleniyor...</span>
+                                            </div>
+
+                                            <!-- Scrollable Checkbox List -->
+                                            <div id="dangerFilterList" class="max-h-48 overflow-y-auto space-y-0.5 pr-1 text-[11px]">
+                                                <div class="p-3 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Tehlikeler taranıyor...</div>
+                                            </div>
+
+                                            <!-- Bottom Action Bar -->
+                                            <div class="pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2 mt-2">
+                                                <button type="button" onclick="clearDangerFilter()" class="px-3 py-1.5 text-slate-600 hover:bg-slate-100 rounded-lg text-xs font-semibold transition">Filtreyi Temizle</button>
+                                                <button type="button" onclick="applyDangerFilter()" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center gap-1.5">
+                                                    <i class="fa-solid fa-check"></i>
+                                                    <span>Uygula (Filtrele)</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </th>
+                                    <th rowspan="2" class="p-1.5 w-44 border-r border-slate-300 bg-slate-200 text-slate-800 font-extrabold">RİSK / ZARAR</th>
+                                    <th rowspan="2" class="p-1.5 border-r border-slate-300 bg-slate-200 text-slate-800 font-extrabold">ÖNERİLEN KONTROL TEDBİRLERİ</th>
+                                    <th rowspan="2" class="p-1.5 text-center w-14 border-r border-slate-300 bg-slate-200 text-slate-800 font-extrabold">SKOR</th>
+                                    <th rowspan="2" class="p-1.5 text-right w-32 bg-slate-200 text-slate-800 font-extrabold">MATRİSE AKTAR</th>
+                                </tr>
+                                <tr class="bg-slate-100 text-slate-700 text-[9px] font-extrabold border-b border-slate-300">
+                                    <th class="p-1 w-32 border-r border-slate-300 relative text-left">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <span title="Ana Faaliyet Alanı">Faaliyet Alanı</span>
+                                            <button type="button" onclick="document.getElementById('libraryActivitySelect')?.focus()" class="px-1 py-0.5 rounded bg-slate-200 hover:bg-indigo-100 text-slate-700 text-[9px] font-bold" title="Faaliyet Seçici">
+                                                <i class="fa-solid fa-filter text-[8px]"></i>
+                                            </button>
+                                        </div>
+                                    </th>
+                                    <th class="p-1 w-44 border-r border-slate-300 relative text-left">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <span title="Alt Faaliyet">Alt Faaliyet</span>
+                                            <button type="button" id="subActFilterBtn" onclick="toggleSubActFilterDropdown(event)" class="px-1.5 py-0.5 rounded bg-slate-200 hover:bg-purple-100 text-slate-700 hover:text-purple-700 font-extrabold transition flex items-center gap-1 border border-slate-300 text-[10px] shadow-xs cursor-pointer" title="Excel Filtresi: Alt Faaliyet listesini aç / kapa">
+                                                <i class="fa-solid fa-filter text-[9px]"></i>
+                                                <i id="subActFilterCaret" class="fa-solid fa-caret-down text-[8px]"></i>
+                                            </button>
+                                        </div>
+
+                                        <!-- EXCEL STYLE SUB_ACTIVITY DROPDOWN PANEL -->
+                                        <div id="subActFilterDropdown" onclick="event.stopPropagation()" class="hidden absolute left-0 top-full mt-1.5 w-96 bg-white rounded-2xl shadow-2xl border-2 border-purple-300 p-3.5 z-50 text-xs font-normal text-slate-800 animate-in fade-in duration-150">
+                                            <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+                                                <span class="font-extrabold text-slate-800 flex items-center gap-1.5 text-xs">
+                                                    <i class="fa-solid fa-filter text-purple-600"></i>
+                                                    <span>Alt Faaliyet Filtresi (Excel Tarzı)</span>
+                                                </span>
+                                                <button type="button" onclick="closeSubActFilterDropdown(event)" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition"><i class="fa-solid fa-xmark text-sm"></i></button>
+                                            </div>
+
+                                            <!-- Search Input inside Excel filter -->
+                                            <div class="relative my-2.5">
+                                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                                                <input type="text" id="subActFilterSearchInput" oninput="onSubActSearchInput()" placeholder="Alt faaliyetler içinde ara..." class="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-purple-500 font-medium">
+                                                <button type="button" id="subActFilterClearSearch" onclick="clearSubActSearchInput()" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs"><i class="fa-solid fa-circle-xmark"></i></button>
+                                            </div>
+
+                                            <!-- Quick Selection Bar -->
+                                            <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100 text-[11px]">
+                                                <div class="flex items-center space-x-2">
+                                                    <button type="button" onclick="selectAllSubActs(true)" class="text-purple-600 hover:underline font-bold">Tümünü Seç</button>
+                                                    <span class="text-slate-300">|</span>
+                                                    <button type="button" onclick="selectAllSubActs(false)" class="text-slate-500 hover:underline font-semibold">Temizle</button>
+                                                </div>
+                                                <span class="text-slate-400 font-mono text-[10px]" id="subActFilterOptionCount">Yükleniyor...</span>
+                                            </div>
+
+                                            <!-- Scrollable Checkbox List -->
+                                            <div id="subActFilterList" class="max-h-48 overflow-y-auto space-y-0.5 pr-1 text-[11px]">
+                                                <div class="p-3 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Alt faaliyetler taranıyor...</div>
+                                            </div>
+
+                                            <!-- Bottom Action Bar -->
+                                            <div class="pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2 mt-2">
+                                                <button type="button" onclick="clearSubActFilter()" class="px-3 py-1.5 text-slate-600 hover:bg-slate-100 rounded-lg text-xs font-semibold transition">Filtreyi Temizle</button>
+                                                <button type="button" onclick="applySubActFilter()" class="px-4 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-md shadow-purple-600/30 transition flex items-center gap-1.5">
+                                                    <i class="fa-solid fa-check"></i>
+                                                    <span>Uygula (Filtrele)</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <thead id="librarySimpleThead" class="hidden bg-slate-100 text-slate-700 font-black border-b border-slate-200 select-none text-[11px] uppercase tracking-wide">
                                 <tr>
                                     <th class="p-3 w-10 text-center">
-                                        <input type="checkbox" id="masterLibraryCheckbox" onchange="toggleSelectAllLibrary(this)" title="Sayfadakilerin Tümünü Seç" class="w-4 h-4 rounded text-emerald-600 cursor-pointer">
+                                        <input type="checkbox" id="masterLibraryCheckboxSimple" onchange="toggleSelectAllLibrary(this)" title="Sayfadakilerin Tümünü Seç" class="w-4 h-4 rounded text-emerald-600 cursor-pointer">
                                     </th>
                                     <th class="p-3">Tehlike, Risk ve Önlem</th>
                                     <th class="p-3 w-20 text-center">Skor</th>
                                     <th class="p-3 w-28 text-right">Ekle</th>
                                 </tr>
                             </thead>
-                            <tbody id="libraryTableBody" class="divide-y divide-slate-200"></tbody>
+                            <tbody id="libraryTableBody" class="divide-y divide-slate-100"></tbody>
                         </table>
                     </div>
                 </div>
@@ -5040,7 +5204,7 @@
             const act = document.getElementById('libraryActivitySelect')?.value || 'Tümü';
             const subSel = document.getElementById('librarySubActivitySelect');
             if (subSel) {
-                if (!act || act === 'Tümü' || act === 'ALL') subSel.classList.add('hidden');
+                if (libraryViewMode === 'simple' && (!act || act === 'Tümü' || act === 'ALL')) subSel.classList.add('hidden');
                 else subSel.classList.remove('hidden');
             }
             await loadSubActivities(act);
@@ -5069,6 +5233,7 @@
                 document.getElementById('riskSubTab-library').classList.remove('hidden');
                 document.getElementById('subtab-library-btn').className = 'flex-1 py-3 px-4 rounded-xl text-sm font-extrabold transition bg-emerald-600 text-white shadow-sm flex items-center justify-center gap-2';
                 document.getElementById('subtab-active-btn').className = 'flex-1 py-3 px-4 rounded-xl text-sm font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center gap-2';
+                applyLibraryViewModeUI();
                 searchLibraryRisks(1);
             }
         }
@@ -5502,22 +5667,84 @@
             if (impBtn) impBtn.disabled = selectedLibraryIds.size === 0;
         }
 
+        let libraryViewMode = localStorage.getItem('isg_library_view_mode') || 'classic';
+
+        function applyLibraryViewModeUI() {
+            const isSimple = libraryViewMode === 'simple';
+            const classicThead = document.getElementById('libraryClassicThead');
+            const simpleThead = document.getElementById('librarySimpleThead');
+            const banner = document.getElementById('libraryReadOnlyBanner');
+            const filterBanners = document.getElementById('libraryFilterBanners');
+            const simpleBack = document.getElementById('librarySimpleBackBtn');
+            const subSel = document.getElementById('librarySubActivitySelect');
+            const tblCont = document.getElementById('libraryTableContainer');
+            const actVal = document.getElementById('libraryActivitySelect')?.value || 'Tümü';
+            const btnClassic = document.getElementById('libViewClassicBtn');
+            const btnSimple = document.getElementById('libViewSimpleBtn');
+
+            if (classicThead) classicThead.classList.toggle('hidden', isSimple);
+            if (simpleThead) simpleThead.classList.toggle('hidden', !isSimple);
+            if (banner) banner.classList.toggle('hidden', isSimple);
+            if (filterBanners) filterBanners.classList.toggle('hidden', isSimple);
+            if (simpleBack) simpleBack.classList.toggle('hidden', !isSimple);
+            if (subSel) {
+                if (isSimple && (!actVal || actVal === 'Tümü' || actVal === 'ALL')) subSel.classList.add('hidden');
+                else subSel.classList.remove('hidden');
+            }
+            if (tblCont) {
+                tblCont.className = isSimple
+                    ? 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto'
+                    : 'bg-white rounded-xl border border-slate-200 shadow-sm overflow-visible';
+            }
+            if (btnClassic && btnSimple) {
+                btnClassic.className = !isSimple
+                    ? 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white shadow-sm transition'
+                    : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+                btnSimple.className = isSimple
+                    ? 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white shadow-sm transition'
+                    : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+            }
+        }
+
+        function setLibraryViewMode(mode) {
+            libraryViewMode = mode === 'simple' ? 'simple' : 'classic';
+            try { localStorage.setItem('isg_library_view_mode', libraryViewMode); } catch (_) {}
+            applyLibraryViewModeUI();
+            searchLibraryRisks(libraryCurrentPage || 1);
+        }
+
+        function syncLibraryMasterCheckboxes(allChecked) {
+            const m1 = document.getElementById('masterLibraryCheckbox');
+            const m2 = document.getElementById('masterLibraryCheckboxSimple');
+            if (m1) m1.checked = allChecked;
+            if (m2) m2.checked = allChecked;
+        }
+
         async function searchLibraryRisks(page = 1) {
             libraryCurrentPage = page;
+            const isSimple = libraryViewMode === 'simple';
+            const colSpan = isSimple ? 4 : 8;
             const act = document.getElementById('libraryActivitySelect')?.value || 'Tümü';
             const subActSelect = document.getElementById('librarySubActivitySelect')?.value || 'Tümü';
             const q = document.getElementById('librarySearchInput')?.value || '';
             const tbody = document.getElementById('libraryTableBody');
-            tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-slate-400 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Kütüphaneden aranıyor...</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${colSpan}" class="p-8 text-center text-slate-400 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Kütüphaneden aranıyor...</td></tr>`;
 
             try {
+                let dangerQueryParam = '';
+                if (!isSimple && typeof selectedDangerFilters !== 'undefined' && selectedDangerFilters.size > 0) {
+                    dangerQueryParam = `&dangers=${encodeURIComponent(JSON.stringify(Array.from(selectedDangerFilters)))}`;
+                }
+
                 let subActQueryParam = '';
-                if (act && act !== 'Tümü' && act !== 'ALL' && subActSelect && subActSelect !== 'Tümü' && subActSelect !== 'ALL') {
+                if (!isSimple && typeof selectedSubActFilters !== 'undefined' && selectedSubActFilters.size > 0) {
+                    subActQueryParam = `&sub_activities=${encodeURIComponent(JSON.stringify(Array.from(selectedSubActFilters)))}`;
+                } else if (subActSelect && subActSelect !== 'Tümü' && subActSelect !== 'ALL') {
                     subActQueryParam = `&sub_activity=${encodeURIComponent(subActSelect)}`;
                 }
 
                 const excludeParam = activeCompanyId ? `&excludeCompanyId=${encodeURIComponent(activeCompanyId)}` : '';
-                const res = await fetch(`${API}/risk-library?activity=${encodeURIComponent(act)}&q=${encodeURIComponent(q)}${subActQueryParam}${excludeParam}&page=${libraryCurrentPage}&limit=${LIBRARY_PAGE_SIZE}`);
+                const res = await fetch(`${API}/risk-library?activity=${encodeURIComponent(act)}&q=${encodeURIComponent(q)}${dangerQueryParam}${subActQueryParam}${excludeParam}&page=${libraryCurrentPage}&limit=${LIBRARY_PAGE_SIZE}`);
                 const data = await res.json();
                 
                 const items = Array.isArray(data) ? data : (data.items || []);
@@ -5530,7 +5757,8 @@
 
                 tbody.innerHTML = '';
                 if (items.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="4" class="p-10 text-center text-slate-500 font-semibold text-sm"><i class="fa-solid fa-circle-check text-emerald-500 mr-1.5"></i> Bu aramada eklenecek madde kalmadı (tümü zaten firmanın matrisinde veya sonuç yok).</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="${colSpan}" class="p-10 text-center text-slate-500 font-semibold text-sm"><i class="fa-solid fa-circle-check text-emerald-500 mr-1.5"></i> Bu aramada eklenecek madde kalmadı (tümü zaten firmanın matrisinde veya sonuç yok).</td></tr>`;
+                    syncLibraryMasterCheckboxes(false);
                     updateLibraryCountersUI();
                     return;
                 }
@@ -5541,51 +5769,64 @@
                     const score = it.initial_score || 15;
                     const badgeClass = score > 24 ? 'badge-red' : (score > 14 ? 'badge-orange' : (score > 7 ? 'badge-yellow' : 'badge-green'));
                     const isChecked = selectedLibraryIds.has(it.id);
-                    const subLabel = it.sub_activity && it.sub_activity !== it.activity ? ` › ${it.sub_activity}` : '';
-                    tr.className = `hover:bg-emerald-50/50 transition cursor-pointer ${isChecked ? 'bg-emerald-50/70' : ''}`;
 
-                    tr.innerHTML = `
-                        <td class="p-3 text-center align-top">
-                            <input type="checkbox" value="${it.id}" ${isChecked ? 'checked' : ''} onchange="onLibraryCheck(this)" class="lib-checkbox w-4 h-4 mt-1 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
-                        </td>
-                        <td class="p-3 align-top space-y-1">
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(it.activity || '-')}${escapeHtml(subLabel)}</span>
-                            </div>
-                            <div class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(it.danger || '-')}</div>
-                            <div class="text-xs text-slate-600 leading-snug"><strong class="text-slate-700">Risk:</strong> ${escapeHtml(it.risk_effect || '-')}</div>
-                            <div class="text-xs text-slate-600 leading-snug line-clamp-2"><strong class="text-slate-700">Önlem:</strong> ${escapeHtml(it.recommended_measures || '-')}</div>
-                        </td>
-                        <td class="p-3 text-center align-middle">
-                            <span class="inline-flex items-center justify-center min-w-[34px] px-2 py-1 rounded-full text-white text-xs font-black ${badgeClass}">${score}</span>
-                        </td>
-                        <td class="p-3 text-right align-middle whitespace-nowrap">
-                            <button type="button" onclick="importSingleRiskFromLibrary(${it.id}, this)" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-sm transition inline-flex items-center gap-1">
-                                <i class="fa-solid fa-plus text-[10px]"></i> Ekle
-                            </button>
-                        </td>
-                    `;
-                    tr.addEventListener('click', (e) => {
-                        if (e.target.closest('button') || e.target.closest('input')) return;
-                        const chk = tr.querySelector('.lib-checkbox');
-                        if (chk) {
-                            chk.checked = !chk.checked;
-                            onLibraryCheck(chk);
-                            tr.classList.toggle('bg-emerald-50/70', chk.checked);
-                        }
-                    });
+                    if (isSimple) {
+                        const subLabel = it.sub_activity && it.sub_activity !== it.activity ? ` › ${it.sub_activity}` : '';
+                        tr.className = `hover:bg-emerald-50/50 transition cursor-pointer ${isChecked ? 'bg-emerald-50/70' : ''}`;
+                        tr.innerHTML = `
+                            <td class="p-3 text-center align-top">
+                                <input type="checkbox" value="${it.id}" ${isChecked ? 'checked' : ''} onchange="onLibraryCheck(this)" class="lib-checkbox w-4 h-4 mt-1 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+                            </td>
+                            <td class="p-3 align-top space-y-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(it.activity || '-')}${escapeHtml(subLabel)}</span>
+                                </div>
+                                <div class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(it.danger || '-')}</div>
+                                <div class="text-xs text-slate-600 leading-snug"><strong class="text-slate-700">Risk:</strong> ${escapeHtml(it.risk_effect || '-')}</div>
+                                <div class="text-xs text-slate-600 leading-snug line-clamp-2"><strong class="text-slate-700">Önlem:</strong> ${escapeHtml(it.recommended_measures || '-')}</div>
+                            </td>
+                            <td class="p-3 text-center align-middle">
+                                <span class="inline-flex items-center justify-center min-w-[34px] px-2 py-1 rounded-full text-white text-xs font-black ${badgeClass}">${score}</span>
+                            </td>
+                            <td class="p-3 text-right align-middle whitespace-nowrap">
+                                <button type="button" onclick="importSingleRiskFromLibrary(${it.id}, this)" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-sm transition inline-flex items-center gap-1">
+                                    <i class="fa-solid fa-plus text-[10px]"></i> Ekle
+                                </button>
+                            </td>
+                        `;
+                        tr.addEventListener('click', (e) => {
+                            if (e.target.closest('button') || e.target.closest('input')) return;
+                            const chk = tr.querySelector('.lib-checkbox');
+                            if (chk) {
+                                chk.checked = !chk.checked;
+                                onLibraryCheck(chk);
+                                tr.classList.toggle('bg-emerald-50/70', chk.checked);
+                            }
+                        });
+                    } else {
+                        tr.className = `hover:bg-slate-50 transition select-none ${isChecked ? 'bg-indigo-50/50' : ''}`;
+                        tr.innerHTML = `
+                            <td class="p-1.5 text-center align-middle border-r border-slate-200"><input type="checkbox" value="${it.id}" ${isChecked ? 'checked' : ''} onchange="onLibraryCheck(this)" class="lib-checkbox w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"></td>
+                            <td class="p-1.5 font-bold text-slate-800 text-[11px] border-r border-slate-200 align-top">${escapeHtml(it.activity || '-')}</td>
+                            <td class="p-1.5 font-semibold text-slate-700 text-[11px] border-r border-slate-200 align-top">${escapeHtml(it.sub_activity || it.activity || '-')}</td>
+                            <td class="p-1.5 text-slate-900 font-bold text-xs border-r border-slate-200 align-top leading-tight">${escapeHtml(it.danger || '-')}</td>
+                            <td class="p-1.5 text-slate-700 text-[11px] border-r border-slate-200 align-top leading-tight">${escapeHtml(it.risk_effect || '-')}</td>
+                            <td class="p-1.5 text-slate-700 text-[11px] leading-tight border-r border-slate-200 align-top">${escapeHtml(it.recommended_measures || '-')}</td>
+                            <td class="p-1 text-center align-middle font-black border-r border-slate-200"><span class="px-2 py-0.5 rounded-full text-white text-[10px] ${badgeClass}">${score}</span></td>
+                            <td class="p-1.5 text-right align-middle whitespace-nowrap">
+                                <button type="button" onclick="importSingleRiskFromLibrary(${it.id}, this)" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[11px] font-extrabold shadow-2xs transition inline-flex items-center gap-1"><i class="fa-solid fa-plus text-[10px]"></i> Matrise Çek</button>
+                            </td>
+                        `;
+                    }
                     tbody.appendChild(tr);
                 });
 
-                const master = document.getElementById('masterLibraryCheckbox');
-                if (master) {
-                    const allChecked = items.length > 0 && items.every(it => selectedLibraryIds.has(it.id));
-                    master.checked = allChecked;
-                }
+                const allChecked = items.length > 0 && items.every(it => selectedLibraryIds.has(it.id));
+                syncLibraryMasterCheckboxes(allChecked);
                 updateLibraryCountersUI();
             } catch (err) {
                 console.error(err);
-                tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-rose-500">Kütüphane aranırken hata oluştu: ${escapeHtml(err.message)}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${colSpan}" class="p-6 text-center text-rose-500">Kütüphane aranırken hata oluştu: ${escapeHtml(err.message)}</td></tr>`;
             }
         }
 
@@ -5632,9 +5873,8 @@
             document.getElementById('importBtn').disabled = selectedLibraryIds.size === 0;
 
             const allCheckboxes = Array.from(document.querySelectorAll('.lib-checkbox'));
-            const master = document.getElementById('masterLibraryCheckbox');
-            if (master && allCheckboxes.length > 0) {
-                master.checked = allCheckboxes.every(c => c.checked);
+            if (allCheckboxes.length > 0) {
+                syncLibraryMasterCheckboxes(allCheckboxes.every(c => c.checked));
             }
         }
 
@@ -5645,8 +5885,9 @@
                 if (master.checked) selectedLibraryIds.add(id);
                 else selectedLibraryIds.delete(id);
                 const tr = c.closest('tr');
-                if (tr) tr.classList.toggle('bg-emerald-50/70', master.checked);
+                if (tr) tr.classList.toggle(libraryViewMode === 'simple' ? 'bg-emerald-50/70' : 'bg-indigo-50/50', master.checked);
             });
+            syncLibraryMasterCheckboxes(master.checked);
             document.getElementById('selectedLibraryCount').innerText = selectedLibraryIds.size;
             document.getElementById('importBtn').disabled = selectedLibraryIds.size === 0;
         }
