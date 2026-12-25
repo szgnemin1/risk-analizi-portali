@@ -1,0 +1,7 @@
+# Bilge AI anlamsal arama bağımlılıkları
+# Not: 192.168.1.7 üzerinde torch (2.15.0+cpu) zaten kurulu olduğu için aşağıda bırakılmadı.
+# Sıfır kurulumda ayrıca: pip install torch --index-url https://download.pytorch.org/whl/cpu
+numpy>=1.26.0
+sentence-transformers>=3.0.0
+transformers>=4.44.0
+huggingface_hub>=0.24.0

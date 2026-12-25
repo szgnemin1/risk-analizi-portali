@@ -941,6 +941,127 @@ app.get('/api/risk-library', (req, res) => {
 
 
 
+// =========================================================================
+// Bilge AI Semantic Search Proxy (optional microservice, graceful fallback)
+// =========================================================================
+const BILGE_AI_URL = (process.env.BILGE_AI_URL || 'http://127.0.0.1:8011').replace(/\/+$/, '');
+
+app.get('/api/bilge/status', async (_req, res) => {
+    try {
+        const r = await fetch(`${BILGE_AI_URL}/health`, { signal: AbortSignal.timeout(1500) });
+        if (!r.ok) {
+            return res.json({ available: false, ready: false, reason: 'Bilge AI servisi yanıt vermiyor.' });
+        }
+        const data = await r.json();
+        return res.json({
+            available: true,
+            ready: !!data.ready,
+            model: data.model || '',
+            count: data.count || 0,
+            indexed_at: data.indexed_at || null,
+            reindexing: !!data.reindexing,
+            reason: data.error || null
+        });
+    } catch (_) {
+        return res.json({ available: false, ready: false, reason: 'Bilge AI servisi şu an çalışmıyor.' });
+    }
+});
+
+app.post('/api/bilge/search', async (req, res) => {
+    try {
+        const query = String((req.body && req.body.query) || '').trim();
+        const companyId = parseInt(req.body && req.body.companyId, 10) || 0;
+        const limit = Math.max(1, Math.min(60, parseInt(req.body && req.body.limit, 10) || 30));
+        if (query.length < 3) {
+            return res.status(400).json({ error: 'Lütfen en az 3 karakterlik bir saha gözlemi veya tehlike yazın.' });
+        }
+
+        let aiRes;
+        try {
+            aiRes = await fetch(`${BILGE_AI_URL}/search`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query, top_k: Math.max(limit * 2, 60), min_score: 0.15 }),
+                signal: AbortSignal.timeout(20000)
+            });
+        } catch (_) {
+            return res.status(503).json({
+                available: false,
+                error: 'Bilge AI servisi şu an çalışmıyor. Normal arama ile devam edebilirsiniz.'
+            });
+        }
+
+        const aiData = await aiRes.json().catch(() => ({}));
+        if (!aiRes.ok) {
+            return res.status(aiRes.status === 503 ? 503 : 500).json({
+                available: aiRes.status !== 503 ? true : false,
+                error: aiData.error || 'Bilge AI arama hatası.'
+            });
+        }
+
+        const rawResults = Array.isArray(aiData.results) ? aiData.results : [];
+        if (rawResults.length === 0) {
+            return res.json({
+                items: [],
+                total: 0,
+                elapsed_ms: aiData.elapsed_ms || 0,
+                model: aiData.model || ''
+            });
+        }
+
+        const scoreMap = new Map();
+        const ids = [];
+        for (const entry of rawResults) {
+            const id = parseInt(entry.id, 10);
+            if (Number.isInteger(id) && id > 0 && !scoreMap.has(id)) {
+                scoreMap.set(id, Number(entry.score) || 0);
+                ids.push(id);
+            }
+        }
+
+        const placeholders = ids.map(() => '?').join(',');
+        const dbRows = db.prepare(`SELECT * FROM risk_library WHERE id IN (${placeholders})`).all(...ids);
+        const rowMap = new Map(dbRows.map((r) => [r.id, r]));
+
+        let exclIds = null;
+        let exclKeys = null;
+        if (companyId > 0) {
+            const compRisks = db.prepare('SELECT library_risk_id, activity, danger FROM company_risks WHERE company_id = ?').all(companyId);
+            exclIds = new Set();
+            exclKeys = new Set();
+            for (const cr of compRisks) {
+                if (cr.library_risk_id != null) exclIds.add(cr.library_risk_id);
+                exclKeys.add(`${normalizeTr(cr.activity)}|||${normalizeTr(cr.danger)}`);
+            }
+        }
+
+        const items = [];
+        for (const id of ids) {
+            const row = rowMap.get(id);
+            if (!row) continue;
+            if (exclIds && (exclIds.has(row.id) || exclKeys.has(`${normalizeTr(row.activity)}|||${normalizeTr(row.danger)}`))) {
+                continue;
+            }
+            const score = scoreMap.get(id) || 0;
+            items.push({
+                ...row,
+                similarity_score: score,
+                similarity_pct: Math.max(0, Math.min(100, Math.round(score * 100)))
+            });
+            if (items.length >= limit) break;
+        }
+
+        res.json({
+            items,
+            total: items.length,
+            elapsed_ms: aiData.elapsed_ms || 0,
+            model: aiData.model || ''
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 app.get('/api/companies/:id/risks', (req, res) => {
 
     try {

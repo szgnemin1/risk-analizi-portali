@@ -13,6 +13,7 @@ __pycache__/
 *.sqlite3
 backups/
 uploads/
+bilge_ai/data/
 
 # Environment & Secrets
 .env
