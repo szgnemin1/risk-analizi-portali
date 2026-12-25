@@ -1062,6 +1062,189 @@ app.post('/api/bilge/search', async (req, res) => {
     }
 });
 
+// Multi-clause company risk recommender for post-Step-1 Bilge AI Firma Asistanı
+app.post('/api/bilge/recommend-company', async (req, res) => {
+    const t0 = Date.now();
+    try {
+        const companyId = parseInt(req.body && req.body.companyId, 10) || 0;
+        const description = String((req.body && req.body.description) || '').trim();
+        const limit = Math.max(5, Math.min(80, parseInt(req.body && req.body.limit, 10) || 30));
+        const includeEmergency = req.body && req.body.includeEmergency !== false;
+
+        if (description.length < 5) {
+            return res.status(400).json({ error: 'Lütfen firmayı ve yapılan işleri birkaç kelimeyle anlatın (en az 5 karakter).' });
+        }
+
+        const company = companyId > 0
+            ? db.prepare('SELECT id, name, nace_code, workplace_type, hazard_class FROM companies WHERE id = ?').get(companyId)
+            : null;
+
+        // Split description into focused Turkish clauses + full summary + workplace type
+        const seenClauses = new Set();
+        const clauses = [];
+        const addClause = (txt) => {
+            const c = String(txt || '').trim();
+            if (c.length < 6) return;
+            const k = normalizeTr(c);
+            if (!seenClauses.has(k)) {
+                seenClauses.add(k);
+                clauses.push(c);
+            }
+        };
+
+        addClause(description.slice(0, 400));
+        if (company && company.workplace_type) addClause(company.workplace_type.slice(0, 200));
+        for (const piece of description.split(/[.\n;,]+/)) {
+            if (clauses.length >= 8) break;
+            addClause(piece);
+        }
+
+        const merged = new Map(); // id -> { maxScore, hits, matchedClause }
+        let modelName = '';
+        let aiDown = false;
+        let aiErrMsg = '';
+
+        for (const clause of clauses) {
+            let aiRes;
+            try {
+                aiRes = await fetch(`${BILGE_AI_URL}/search`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: clause, top_k: Math.max(limit, 30), min_score: 0.15 }),
+                    signal: AbortSignal.timeout(30000)
+                });
+            } catch (_) {
+                aiDown = true;
+                aiErrMsg = 'Bilge AI servisi şu an çalışmıyor. "Atla, Kendim Seçeceğim" ile devam edebilirsiniz.';
+                break;
+            }
+            const aiData = await aiRes.json().catch(() => ({}));
+            if (!aiRes.ok) {
+                aiDown = aiRes.status === 503;
+                aiErrMsg = aiData.error || 'Bilge AI arama hatası.';
+                break;
+            }
+            if (aiData.model) modelName = aiData.model;
+            for (const entry of (Array.isArray(aiData.results) ? aiData.results : [])) {
+                const id = parseInt(entry.id, 10);
+                if (!Number.isInteger(id) || id <= 0) continue;
+                const sc = Number(entry.score) || 0;
+                const prev = merged.get(id);
+                if (!prev) {
+                    merged.set(id, { maxScore: sc, hits: 1, matchedClause: clause });
+                } else {
+                    prev.hits += 1;
+                    if (sc > prev.maxScore) {
+                        prev.maxScore = sc;
+                        prev.matchedClause = clause;
+                    }
+                }
+            }
+        }
+
+        if (aiDown || (aiErrMsg && merged.size === 0)) {
+            return res.status(503).json({ available: false, error: aiErrMsg || 'Bilge AI servisi kullanılamıyor.' });
+        }
+
+        let exclIds = new Set();
+        let exclKeys = new Set();
+        if (companyId > 0) {
+            const compRisks = db.prepare('SELECT library_risk_id, activity, danger FROM company_risks WHERE company_id = ?').all(companyId);
+            for (const cr of compRisks) {
+                if (cr.library_risk_id != null) exclIds.add(cr.library_risk_id);
+                exclKeys.add(`${normalizeTr(cr.activity)}|||${normalizeTr(cr.danger)}`);
+            }
+        }
+
+        const ranked = Array.from(merged.entries())
+            .map(([id, info]) => ({
+                id,
+                boostedScore: Math.min(1, info.maxScore + Math.min(3, info.hits - 1) * 0.03),
+                matchedClause: info.matchedClause,
+                isEmergencyDefault: false
+            }))
+            .sort((a, b) => b.boostedScore - a.boostedScore);
+
+        // Fetch hydrated rows
+        const candidateIds = ranked.map((r) => r.id);
+        const rowMap = new Map();
+        if (candidateIds.length > 0) {
+            const ph = candidateIds.map(() => '?').join(',');
+            db.prepare(`SELECT * FROM risk_library WHERE id IN (${ph})`).all(...candidateIds).forEach((r) => rowMap.set(r.id, r));
+        }
+
+        const isExcluded = (row) => exclIds.has(row.id) || exclKeys.has(`${normalizeTr(row.activity)}|||${normalizeTr(row.danger)}`);
+        const items = [];
+        const usedIds = new Set();
+
+        // Optionally reserve up to 5 top emergency items if not already pulled/matched
+        const emergencyItems = [];
+        if (includeEmergency) {
+            const emRows = db.prepare(`
+                SELECT * FROM risk_library
+                WHERE tr_norm(activity) = 'acil durumlar'
+                ORDER BY initial_score DESC, id ASC
+                LIMIT 20
+            `).all();
+            for (const r of emRows) {
+                if (emergencyItems.length >= 5) break;
+                if (!isExcluded(r)) {
+                    emergencyItems.push({
+                        ...r,
+                        similarity_score: 0.99,
+                        similarity_pct: 99,
+                        matched_reason: 'Temel Acil Durum',
+                        is_emergency_default: true
+                    });
+                }
+            }
+        }
+
+        const mainLimit = Math.max(1, limit - emergencyItems.length);
+        for (const r of ranked) {
+            if (items.length >= mainLimit) break;
+            const row = rowMap.get(r.id);
+            if (!row || isExcluded(row) || usedIds.has(row.id)) continue;
+            usedIds.add(row.id);
+            items.push({
+                ...row,
+                similarity_score: round4(r.boostedScore),
+                similarity_pct: Math.max(0, Math.min(100, Math.round(r.boostedScore * 100))),
+                matched_reason: r.matchedClause.slice(0, 60),
+                is_emergency_default: false
+            });
+        }
+
+        for (const em of emergencyItems) {
+            if (!usedIds.has(em.id)) {
+                usedIds.add(em.id);
+                items.push(em);
+            }
+        }
+
+        // Put emergency defaults cleanly at top, rest sorted by similarity
+        items.sort((a, b) => {
+            if (a.is_emergency_default !== b.is_emergency_default) return a.is_emergency_default ? -1 : 1;
+            return (b.similarity_score || 0) - (a.similarity_score || 0);
+        });
+
+        res.json({
+            ok: true,
+            items: items.slice(0, limit),
+            total: Math.min(items.length, limit),
+            clauses_used: clauses.length,
+            elapsed_ms: Date.now() - t0,
+            model: modelName
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+function round4(n) {
+    return Math.round(Number(n || 0) * 10000) / 10000;
+}
+
 app.get('/api/companies/:id/risks', (req, res) => {
 
     try {

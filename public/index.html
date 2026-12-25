@@ -1904,6 +1904,10 @@
                         <i class="fa-solid fa-boxes-stacked"></i>
                         <span>Sektör Paketi Yükle</span>
                     </button>
+                    <button onclick="openBilgeCompanyWizard()" class="py-2 px-4 rounded-lg text-xs font-extrabold transition bg-purple-600 hover:bg-purple-700 text-white flex items-center justify-center gap-1.5 shadow-sm" title="Firmayı anlatın, Bilge AI uygun riskleri matrise çeksin">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Bilge AI Asistan</span>
+                    </button>
                 </div>
 
                 <!-- SUB-TAB A: ACTIVE COMPANY RISKS (EDITABLE MATRIX) -->
@@ -8102,6 +8106,9 @@
                     // Otomatik olarak 2. Adım: Risk Analizi Hazırlama ekranına geç
                     switchTab('risks');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
+                    if (typeof window.maybeOpenBilgeWizardAfterStep1 === 'function') {
+                        window.maybeOpenBilgeWizardAfterStep1(savedCompanyId);
+                    }
                 } else {
                     const err = await res.json();
                     alert('Kaydetme hatası: ' + (err.error || res.statusText));
@@ -9544,5 +9551,6 @@
     </script>
     <script src="/auth_admin_author.js"></script>
     <script src="/office_features.js"></script>
+    <script src="/bilge_wizard.js"></script>
 </body>
 </html>
