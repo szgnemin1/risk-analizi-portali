@@ -1185,81 +1185,15 @@ function buildStandaloneYcpFromChecks(rec, checks) {
         }
     };
 
-    // Eksik yasal satır 1: Çalışan Temel İSG Eğitimleri
-    const temelEgitimMatch = trLower('temel isg eğitimlerinin');
-    if (!acts.some(a => trLower(a.desc).includes(temelEgitimMatch))) {
-        const egitimPlanIdx = acts.findIndex(a => trLower(a.desc).includes(trLower('yıllık eğitim planının')));
-        const newEgitimRow = {
-            no: 0,
-            group: 'Eğitim',
-            desc: `Çalışanlara Temel İSG Eğitimlerinin verilmesi (${periods.egitim_hours} Saat — ${periods.egitim_freq}).`,
-            resp: 'İGU / İşyeri Hekimi',
-            months: [...ongoingMonths],
-            g_months: []
-        };
-        if (egitimPlanIdx !== -1) acts.splice(egitimPlanIdx + 1, 0, newEgitimRow);
-        else acts.push(newEgitimRow);
-    }
-
-    // Eksik yasal satır 2: Acil Durum Tahliye ve Yangın Tatbikatı
-    ensureSpecialRow(
-        'yangın tatbikatı',
-        () => ({
-            no: 0,
-            group: 'Acil Durum',
-            desc: 'Acil Durum Tahliye ve Yangın Tatbikatının yapılması ve raporlanması.',
-            resp: 'İşveren / İGU / Acil Durum Ekipleri',
-            months: [1],
-            g_months: []
-        }),
-        checks && checks.tatbikat ? checks.tatbikat : null,
-        1
-    );
-
-    // Eksik yasal satır 3: Sertifikalı İlkyardımcı Eğitimi
-    ensureSpecialRow(
-        'ilkyardımcı eğitimi',
-        () => ({
-            no: 0,
-            group: 'Eğitim',
-            desc: 'Sertifikalı İlkyardımcı Eğitimi ve 3 yıllık güncelleme eğitimlerinin takibi.',
-            resp: 'İşveren / Yetkili Eğitim Merkezi',
-            months: [1],
-            g_months: []
-        }),
-        checks && checks.ilkyardim ? checks.ilkyardim : null,
-        1
-    );
-
-    // Yüksekte Çalışma Eğitimi
-    const ycCfg = checks && checks.yuksekte_calisma;
-    const ycIdx = acts.findIndex(a => trLower(a.desc).includes(trLower('yüksekte çalışma')));
-    if (ycCfg && ycCfg.needed === 'gerekli') {
-        const ycRow = ycIdx !== -1 ? acts[ycIdx] : {
-            no: 0,
-            group: 'Eğitim',
-            desc: 'Yüksekte Çalışma Eğitimi ve KKD/Ekipman Kontrollerinin yapılması.',
-            resp: 'İş Güvenliği Uzmanı',
-            months: [1],
-            g_months: []
-        };
-        if (ycCfg.status === 'yapildi') {
-            const mNum = extractMonth(ycCfg.date);
-            if (mNum) {
-                ycRow.months = [mNum];
-                ycRow.g_months = [mNum];
-            } else {
-                ycRow.months = [1];
-                ycRow.g_months = [];
-            }
-        } else {
-            ycRow.months = [1];
-            ycRow.g_months = [];
-        }
-        if (ycIdx === -1) acts.push(ycRow);
-    } else if (ycIdx !== -1) {
-        acts.splice(ycIdx, 1);
-    }
+    // Temel İSG Eğitimi, Yangın Tatbikatı, Sertifikalı İlkyardımcı ve Yüksekte Çalışma Eğitimi
+    // artık 1.0.2 YEP (Yıllık Eğitim Planı) belgesinde yönetilir; YÇP'de varsa temizlenir.
+    acts = acts.filter(a => {
+        const d = trLower(a.desc);
+        return !d.includes(trLower('temel isg eğitimlerinin')) &&
+               !d.includes(trLower('yangın tatbikatı')) &&
+               !d.includes(trLower('ilkyardımcı eğitimi')) &&
+               !d.includes(trLower('yüksekte çalışma'));
+    });
 
     // RD & ADEP Hazırlanma / Güncelleme ayrımı:
     // - Yapılmadı / tarih eksik -> Hazırlanması: Ocak [1], Güncellemesi: []
@@ -1587,6 +1521,380 @@ app.get('/api/annual-evals/:id/reports/ycp-download-pdf', (req, res) => {
     runtime.renderEdgePdf(`http://127.0.0.1:${PORT}/api/annual-evals/${rec.id}/reports/ycp`, `annual_ycp_${rec.id}`, `YCP_Yillik_Calisma_Plani_${clean}`, res);
 });
 
+// -------------------------------------------------------------
+// YEP (1.0.2 YILLIK EĞİTİM PLANI) HTML ÇIKTI ÜRETİCİ
+// -------------------------------------------------------------
+function generateYepReport(rec, autoPrint = false) {
+    const esc = (s) => String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    let checks = {};
+    try { checks = rec.checks_json ? JSON.parse(rec.checks_json) : {}; } catch (_) {}
+
+    const defaults = getDefaultAnnualDates();
+    const workYear = parseInt(rec.work_year, 10) || defaults.workYear;
+    const ycpPrepDate = rec.ycp_prep_date || getFirstBusinessDayOfJanuary(workYear);
+    const hazardClass = rec.hazard_class || 'Çok Tehlikeli';
+    const periods = getYdrHazardPeriods(hazardClass);
+    const isAz = periods.hazard_label === 'Az Tehlikeli';
+    const isCok = periods.hazard_label === 'Çok Tehlikeli';
+    const empTotal = parseInt(rec.emp_total, 10) || 0;
+
+    const addYearsFormatted = (rawDate, years) => {
+        const p = parseTurkishOrIsoDate(rawDate);
+        if (!p) return '';
+        const d = new Date(Date.UTC(p.year + years, p.month - 1, p.day));
+        return `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`;
+    };
+
+    const resolveSyncTraining = (cfg, renewalYears, divisor) => {
+        const reqCount = empTotal > 0 ? Math.max(1, Math.ceil(empTotal / divisor)) : 0;
+        const needed = cfg && cfg.needed === 'gerek_yok' ? 'gerek_yok' : 'gerekli';
+        if (needed === 'gerek_yok') {
+            return {
+                dateText: 'Kapsam Dışı',
+                renewalDate: '-',
+                badge: '<span style="color:#64748b;font-weight:700;">Kapsam Dışı</span>',
+                reqCountText: '-'
+            };
+        }
+        const done = cfg && cfg.status === 'yapildi';
+        if (done) {
+            const parsed = parseTurkishOrIsoDate(cfg.date);
+            const dt = parsed ? parsed.dateStr : (String(cfg.date || '').trim() || 'Yapıldı');
+            const ren = parsed ? addYearsFormatted(parsed.dateStr, renewalYears) : `Ocak ${workYear + renewalYears}`;
+            return {
+                dateText: esc(dt),
+                renewalDate: esc(ren),
+                badge: '<span style="color:#166534;font-weight:700;">Yapıldı</span>',
+                reqCountText: reqCount > 0 ? `<strong>${reqCount} kişi</strong>` : '-'
+            };
+        }
+        return {
+            dateText: `Ocak ${workYear} (Planlandı)`,
+            renewalDate: `Ocak ${workYear}`,
+            badge: '<span style="color:#9a3412;font-weight:700;">Planlandı</span>',
+            reqCountText: reqCount > 0 ? `<strong>${reqCount} kişi</strong>` : '-'
+        };
+    };
+
+    const iyDiv = isCok ? 10 : (isAz ? 20 : 15);
+    const ynDiv = isCok ? 30 : (isAz ? 50 : 40);
+    const ilkyardimSync = resolveSyncTraining(checks.ilkyardim, 3, iyDiv);
+    const tatbikatSync = resolveSyncTraining(checks.tatbikat, 1, ynDiv);
+    const ycCfg = checks.yuksekte_calisma;
+    const ycMark = (ycCfg && ycCfg.needed === 'gerekli') ? '✓' : '';
+
+    const sec1 = [
+        ['a)', 'Çalışma mevzuatı ile ilgili bilgiler', '30', '15', '15', 'Çalışan personelin haklarını bilmelerini sağlamak.'],
+        ['b)', 'Çalışanların yasal hak ve sorumlulukları', '30', '10', '10', 'Çalışanların hak ve sorumluluklarını öğrenmelerini sağlamak.'],
+        ['c)', 'İşyeri temizliği ve düzeni', '15', '10', '10', 'İş hijyeni konusunda bilgilendirilmelerini sağlamak.'],
+        ['ç)', 'İş kazası ve meslek hastalığından doğan hukuki sonuçlar', '15', '10', '10', '']
+    ];
+    const sec2 = [
+        ['a)', 'Meslek hastalıklarının sebepleri', '30', '30', '5', 'Çalışanları meslek hastalıkları hakkında bilgilendirmek.'],
+        ['b)', 'Hastalıktan korunma prensipleri ve korunma tekniklerinin uygulanması', '30', '30', '5', 'Bulaşıcı hastalıklar ve iş hijyeni hakkında bilgilendirmek.'],
+        ['c)', 'Biyolojik ve psikososyal risk etmenleri', '15', '15', '10', 'Bu tarz maruziyetlerin engellenmesine dair bilgilendirmek.'],
+        ['ç)', 'İlk yardım', '30', '30', '15', 'Etkili ve doğru ilk yardım yöntemleri hakkında bilgilendirmek.'],
+        ['d)', 'Bağımlılık yapıcı maddelerin zararları ve teknoloji bağımlılığı', '30', '30', '10', 'Zararları hakkında bilinçlendirmek.']
+    ];
+    const sec3 = [
+        ['a)', 'Kimyasal, fiziksel ve ergonomik risk etmenleri', '30', '15', '10', 'Risklerin maruziyetlerine karşı bilinçlendirme.'],
+        ['b)', 'Elle kaldırma ve taşıma', '15', '15', '15', 'Taşıma, kaldırma ve ergonomik risklerden korunmak.'],
+        ['c)', 'Parlama ve patlama', '15', '15', '10', 'Parlama, patlama, yangın durumlarında doğru aksiyon.'],
+        ['ç)', 'Yangın ve yangından korunma', '30', '30', '30', 'Yangın güvenliği ve korunma yöntemleri.'],
+        ['d)', 'İş ekipmanlarının güvenli kullanımı', '45', '30', '15', 'Güvenli kullanım ve iş kazalarından korunmak.'],
+        ['e)', 'Ekranlı araçlarla çalışma', '15', '15', '15', 'Doğru çalışma yönteminin yaygınlaştırılması.'],
+        ['f)', 'Elektrik, tehlikeleri, riskleri ve önlemleri', '30', '25', '15', 'Elektrikle çalışmalarda riskler ve önlemler.'],
+        ['g)', 'İş kazalarının sebepleri ve korunma prensipleri ile tekniklerinin uygulanması', '30', '15', '15', 'İş kazaları sebepleri ve korunma yöntemleri.'],
+        ['ğ)', 'Sağlık ve güvenlik işaretleri', '30', '15', '15', 'Sağlık ve güvenlik işaretlerinin anlamları.'],
+        ['h)', 'Kişisel koruyucu donanım kullanımı', '30', '15', '10', 'KKD doğru kullanımını sağlamak.'],
+        ['ı)', 'İş sağlığı ve güvenliği genel kuralları ve güvenlik kültürü', '15', '15', '15', 'Temel İSG kuralları ve güvenlik kültürü.'],
+        ['i)', 'Acil durumlar, tahliye ve kurtarma', '30', '20', '15', 'Acil durum tahliye ve kurtarma kuralları.']
+    ];
+
+    const sec4 = isAz
+        ? [
+            ['a)', 'İşyerinin acil durum planı, risk değerlendirmesi dokümanı', '✓', '-', '-', '10'],
+            ['b)', 'Yüksekte çalışma', ycMark, '-', '-', '15'],
+            ['c)', 'Kapalı ortamda çalışma', '✓', '-', '-', '10'],
+            ['ç)', 'Yangın Tatbikatı ve Söndürme Eğitimi', checks.tatbikat && checks.tatbikat.needed === 'gerek_yok' ? '-' : '✓', '-', '-', '30'],
+            ['d)', 'Özel risk taşıyan ekipman ile çalışma', '✓', '-', '-', '15'],
+            ['e)', 'Benzeri konular (........................................)', '✓', '-', '-', '15']
+        ]
+        : [
+            ['a)', 'İşyerinin acil durum planı, risk değerlendirmesi dokümanı', '✓', '45', '10', '-'],
+            ['b)', 'Patlamadan korunma dokümanı', '✓', '15', '15', '-'],
+            ['c)', 'Yüksekte çalışma', ycMark, '360', '180', '-'],
+            ['ç)', 'Kapalı ortamda çalışma', '✓', '180', '120', '-'],
+            ['d)', 'Yangın Tatbikatı ve Söndürme Eğitimi', checks.tatbikat && checks.tatbikat.needed === 'gerek_yok' ? '-' : '✓', '30', '10', '-'],
+            ['e)', 'Radyasyon riskinin bulunduğu ortamlarda çalışma', '✓', '15', '15', '-'],
+            ['f)', 'Kaynakla çalışma', '✓', '15', '15', '-'],
+            ['g)', 'Özel risk taşıyan ekipman ile çalışma', '✓', '15', '10', '-'],
+            ['ğ)', 'Kanserojen veya mutajen maddelerle çalışma', '✓', '15', '10', '-'],
+            ['h)', 'Kimyasal veya biyolojik etkenlerle çalışma', '✓', '15', '10', '-'],
+            ['ı)', 'Benzeri konular (........................................)', '✓', '15', '15', '-']
+        ];
+
+    const renderTopicRows = (rows, hourCt, hourT, hourAt) => rows.map((r, i) => `
+        <tr>
+            <td class="c">${esc(r[0])}</td>
+            <td>${esc(r[1])}</td>
+            <td class="c">Her İşe Girişte</td>
+            <td class="c y-ct ${isCok ? 'hl' : ''}">${esc(r[2])}</td>
+            ${i === 0 ? `<td class="c y-ct ${isCok ? 'hl' : ''}" rowspan="${rows.length}"><strong>${hourCt}</strong></td>` : ''}
+            <td class="c y-t ${!isAz && !isCok ? 'hl' : ''}">${esc(r[3])}</td>
+            ${i === 0 ? `<td class="c y-t ${!isAz && !isCok ? 'hl' : ''}" rowspan="${rows.length}"><strong>${hourT}</strong></td>` : ''}
+            <td class="c y-at ${isAz ? 'hl' : ''}">${esc(r[4])}</td>
+            ${i === 0 ? `<td class="c y-at ${isAz ? 'hl' : ''}" rowspan="${rows.length}"><strong>${hourAt}</strong></td>` : ''}
+            <td class="c">Tüm Çalışanlar</td>
+            <td style="font-size:7.5pt;">${esc(r[5])}</td>
+        </tr>`).join('');
+
+    const months = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
+    const signBlock = `
+        <table class="sign-table">
+            <tr>
+                <th>İş Güvenliği Uzmanı</th>
+                <th>İşyeri Hekimi</th>
+                <th>İşveren / İşveren Vekili</th>
+            </tr>
+            <tr>
+                <td><div class="sign-name">${esc(rec.igu_name || 'İş Güvenliği Uzmanı')}</div><div class="sign-cert">${rec.igu_cert_no ? 'Belge No: ' + esc(rec.igu_cert_no) : '&nbsp;'}</div></td>
+                <td><div class="sign-name">${esc(rec.ih_name || 'İşyeri Hekimi')}</div><div class="sign-cert">${rec.ih_cert_no ? 'Belge No: ' + esc(rec.ih_cert_no) : '&nbsp;'}</div></td>
+                <td><div class="sign-name">${esc(rec.employer_rep || rec.company_name || 'İşveren / İşveren Vekili')}</div><div class="sign-cert">İmza / Kaşe</div></td>
+            </tr>
+        </table>`;
+
+    return `<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>${workYear} Yılı İSG Yıllık Eğitim Planı — ${esc(rec.company_name)}</title>
+<style>
+  @page { size: A4 landscape; margin: 7mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #000; margin: 0; padding: 6px; background: #fff; }
+  .yep-header { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+  .yep-header td, .yep-header th { border: 1px solid #000; padding: 3px 5px; }
+  .yep-title { background: #dbeafe; font-size: 13pt; font-weight: 900; text-align: center; letter-spacing: 0.4px; }
+  .yep-meta { font-size: 7.5pt; background: #f8fafc; }
+  .yep-table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+  .yep-table th, .yep-table td { border: 1px solid #000; padding: 2px 3.5px; vertical-align: middle; line-height: 1.2; }
+  .yep-table thead th { background: #8eb4e3; font-size: 7.2pt; font-weight: 700; text-align: center; }
+  .sec-row td { background: #d9d9d9; font-weight: 700; font-size: 7.5pt; }
+  .c { text-align: center; }
+  .y-ct { background: #fffde7; }
+  .y-t { background: #fff9c4; }
+  .y-at { background: #f8fafc; }
+  .hl { background: #fef08a !important; font-weight: 700; }
+  .sign-table { width: 100%; border-collapse: collapse; margin-top: 6px; page-break-inside: avoid; }
+  .sign-table th { border: 1px solid #000; background: #eff6ff; font-size: 7.5pt; padding: 3px; width: 33.33%; }
+  .sign-table td { border: 1px solid #000; height: 48px; text-align: center; vertical-align: bottom; padding: 4px; }
+  .sign-name { font-size: 8pt; font-weight: 700; }
+  .sign-cert { font-size: 6.8pt; color: #334155; }
+  .page-break { page-break-before: always; }
+  .sync-note { font-size: 7pt; color: #334155; margin-top: 2px; }
+  @media print { body { padding: 0; } .no-print { display: none !important; } }
+</style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;background:#eff6ff;border:1px solid #93c5fd;padding:6px 10px;border-radius:6px;">
+    <strong>1.0.2 YEP — ${esc(rec.company_name)} (${workYear})</strong>
+    <button onclick="window.print()" style="background:#1d4ed8;color:#fff;border:none;padding:6px 12px;border-radius:4px;font-weight:700;cursor:pointer;">Yazdır / PDF Kaydet</button>
+  </div>
+
+  <table class="yep-header">
+    <tr>
+      <th colspan="6" class="yep-title">${workYear} YILI İSG YILLIK EĞİTİM PLANI (1.0.2 YEP)</th>
+    </tr>
+    <tr class="yep-meta">
+      <td style="width:32%;"><strong>İşyeri:</strong> ${esc(rec.company_name)}</td>
+      <td style="width:18%;"><strong>SGK No:</strong> ${esc(rec.sgk_sicil_no || '-')}</td>
+      <td style="width:13%;"><strong>NACE:</strong> ${esc(rec.nace_code || '-')}</td>
+      <td style="width:13%;" class="c"><strong>Sınıf:</strong> ${esc(periods.hazard_label)}</td>
+      <td style="width:12%;" class="c"><strong>Tarih:</strong> ${esc(ycpPrepDate)}</td>
+      <td style="width:12%;" class="c"><strong>ÇT:</strong>16s | <strong>T:</strong>12s | <strong>AT:</strong>8s</td>
+    </tr>
+  </table>
+
+  <table class="yep-table">
+    <thead>
+      <tr>
+        <th style="width:3%;">No</th>
+        <th style="width:28%;">EĞİTİM KONULARI</th>
+        <th style="width:10%;">EĞİTİM TARİHİ</th>
+        <th style="width:4%;">ÇT dk</th><th style="width:4%;">ÇT s</th>
+        <th style="width:4%;">T dk</th><th style="width:4%;">T s</th>
+        <th style="width:4%;">AT dk</th><th style="width:4%;">AT s</th>
+        <th style="width:10%;">KATILANLAR</th>
+        <th style="width:21%;">EĞİTİMİN HEDEF VE AMACI</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="sec-row"><td colspan="11">1- TEMEL EĞİTİM (Her işe girişte — İş başı tarihine göre 3 ay içerisinde tamamlanır.)</td></tr>
+      ${renderTopicRows(sec1, '2.0', '1.0', '1.0')}
+      <tr class="sec-row"><td colspan="11">2- SAĞLIK KONULARI</td></tr>
+      ${renderTopicRows(sec2, '3.0', '3.0', '1.0')}
+      <tr class="sec-row"><td colspan="11">3- TEKNİK KONULAR</td></tr>
+      ${renderTopicRows(sec3, '7.0', '5.0', '4.0')}
+    </tbody>
+  </table>
+
+  <div class="page-break"></div>
+
+  <table class="yep-table">
+    <thead>
+      <tr>
+        <th style="width:4%;">No</th>
+        <th style="width:36%;">4- İşe ve işyerine özgü riskler (${isAz ? 'Az Tehlikeli Sınıf' : 'Tehlikeli / Çok Tehlikeli Sınıf'})</th>
+        <th style="width:6%;">Durum</th>
+        <th style="width:12%;">Eğitim Tarihi</th>
+        <th style="width:7%;">ÇT (dk)</th>
+        <th style="width:7%;">T (dk)</th>
+        <th style="width:7%;">AT (dk)</th>
+        <th style="width:21%;">Katılanlar / Not</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${sec4.map(r => `
+        <tr>
+          <td class="c">${esc(r[0])}</td>
+          <td>${esc(r[1])}</td>
+          <td class="c" style="font-weight:900;color:${r[2] === '✓' ? '#166534' : '#64748b'};">${esc(r[2])}</td>
+          <td class="c">Her İşe Girişte</td>
+          <td class="c y-ct ${isCok ? 'hl' : ''}">${esc(r[3])}</td>
+          <td class="c y-t ${!isAz && !isCok ? 'hl' : ''}">${esc(r[4])}</td>
+          <td class="c y-at ${isAz ? 'hl' : ''}">${esc(r[5])}</td>
+          <td class="c">Tüm Çalışan Personel</td>
+        </tr>`).join('')}
+    </tbody>
+  </table>
+
+  <table class="yep-table">
+    <tbody>
+      <tr class="sec-row"><td colspan="12">5- TEMEL EĞİTİM (Yenileme) — ${workYear} Yılı Planlanan Ders Saati: <strong>${periods.egitim_hours}.00 Saat</strong> (${esc(periods.egitim_freq)})</td></tr>
+      <tr>${months.map(m => `<th style="background:#e2e8f0;font-size:6.8pt;padding:2px;width:8.33%;">${m}</th>`).join('')}</tr>
+      <tr>${months.map((_, idx) => `<td class="c" style="height:18px;font-weight:700;${idx === 0 ? 'background:#dbeafe;' : ''}">${idx === 0 ? periods.egitim_hours + ' s' : ''}</td>`).join('')}</tr>
+    </tbody>
+  </table>
+
+  <table class="yep-table">
+    <thead>
+      <tr>
+        <th style="width:3%;">No</th>
+        <th style="width:21%;">6- MESLEKİ EĞİTİMLER</th>
+        <th style="width:14%;">Eğitim Tarihi / Durum</th>
+        <th style="width:11%;">Kişi Sayısı</th>
+        <th style="width:8%;">Yenileme Periyodu</th>
+        <th style="width:10%;">Yenileme Tarihi</th>
+        <th style="width:11%;">Katılanlar</th>
+        <th style="width:22%;">Eğitimin Hedef ve Amacı</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="c">a)</td>
+        <td><strong>Sertifikalı İlk Yardımcı Eğitimi</strong></td>
+        <td class="c">${ilkyardimSync.badge}<br>${ilkyardimSync.dateText}</td>
+        <td class="c" style="font-size:6.8pt;">1/10 ÇT | 1/15 T | 1/20 AT<br>${ilkyardimSync.reqCountText}</td>
+        <td class="c">3 Yılda Bir</td>
+        <td class="c"><strong>${ilkyardimSync.renewalDate}</strong></td>
+        <td class="c">Acil durum ilkyardımcı personel</td>
+        <td style="font-size:7pt;">Herhangi bir ilkyardımlı vakada hayati ilkyardım müdahalesini yapabilmek.</td>
+      </tr>
+      <tr>
+        <td class="c">b)</td>
+        <td><strong>Yangın Tatbikatı ve Söndürme Eğitimi</strong></td>
+        <td class="c">${tatbikatSync.badge}<br>${tatbikatSync.dateText}</td>
+        <td class="c" style="font-size:6.8pt;">1/30 ÇT | 1/40 T | 1/50 AT<br>${tatbikatSync.reqCountText}</td>
+        <td class="c">Her Yıl</td>
+        <td class="c"><strong>${tatbikatSync.renewalDate}</strong></td>
+        <td class="c">Tüm Çalışan Personel</td>
+        <td style="font-size:7pt;">Acil durum tahliye ve yangına ilk müdahale tatbikatı uygulanması.</td>
+      </tr>
+      <tr>
+        <td class="c">c)</td>
+        <td>İş Makinaları Operatörlük Eğitimi</td>
+        <td class="c">Operatör değişikliğinde / işe girişte</td>
+        <td class="c">-</td>
+        <td class="c">Süresiz</td>
+        <td class="c">-</td>
+        <td class="c">İş Makinalarında Çalışan Personel</td>
+        <td style="font-size:6.8pt;">KTK 42. Madde uyarınca MEB onaylı operatörlük belgesi alınması zorunludur.</td>
+      </tr>
+      <tr>
+        <td class="c">ç)</td>
+        <td>MYK Eğitimi</td>
+        <td class="c">Her İşe Girişte</td>
+        <td class="c">-</td>
+        <td class="c">Yönetmelik</td>
+        <td class="c">-</td>
+        <td class="c">MYK Gerektiren Personel</td>
+        <td style="font-size:7pt;">MYK Yönetmeliğine uygun şekilde takip edilir.</td>
+      </tr>
+      <tr>
+        <td class="c">d)</td>
+        <td>SRC Belgeleri Eğitimi</td>
+        <td class="c">Her İşe Girişte</td>
+        <td class="c">-</td>
+        <td class="c">SRC1-4 Süresiz<br>SRC5 5 Yıl</td>
+        <td class="c">-</td>
+        <td class="c">SRC Gerektiren Personel</td>
+        <td style="font-size:7pt;">Ticari araç kullanacak sürücü belgeleri takibi.</td>
+      </tr>
+      <tr>
+        <td class="c">e)</td>
+        <td>Psikoteknik Analiz Eğitimi</td>
+        <td class="c">Her İşe Girişte</td>
+        <td class="c">-</td>
+        <td class="c">5 Yılda Bir</td>
+        <td class="c">-</td>
+        <td class="c">SRC Gerektiren Personel</td>
+        <td style="font-size:7pt;">SRC belgeli ticari araç kullanacak personel için değerlendirme.</td>
+      </tr>
+      <tr>
+        <td class="c">f)</td>
+        <td>İş Başı Eğitimi</td>
+        <td class="c">Her İşe Girişte / Bölüm Değişikliğinde</td>
+        <td class="c">-</td>
+        <td class="c">-</td>
+        <td class="c">-</td>
+        <td class="c">Tüm Çalışan Personel</td>
+        <td style="font-size:7pt;">İşe ve bölüme özgü saha oryantasyon ve güvenli çalışma bilgilendirmesi.</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="sync-note">* Sertifikalı İlk Yardımcı Eğitimi ve Yangın Tatbikatı / Söndürme Eğitimi satırları 1. Adım saha durumu verileriyle otomatik senkronlanır. (Cankaya OSGB)</div>
+
+  ${signBlock}
+  ${autoPrint ? '<script>window.onload = () => setTimeout(() => window.print(), 300);</script>' : ''}
+</body>
+</html>`;
+}
+
+app.get('/api/annual-evals/:id/reports/yep', (req, res) => {
+    try {
+        const rec = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
+        if (!rec) return res.status(404).send('Kayıt bulunamadı');
+        if (!canAccessAnnualEval(req, rec)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
+        const autoPrint = req.query.autoprint === '1' || req.query.autoprint === 'true';
+        const html = generateYepReport(rec, autoPrint);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(html);
+    } catch (err) {
+        res.status(500).send('Hata: ' + err.message);
+    }
+});
+
+app.get('/api/annual-evals/:id/reports/yep-download-pdf', (req, res) => {
+    const rec = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
+    if (!rec) return res.status(404).send('Kayıt bulunamadı');
+    if (!canAccessAnnualEval(req, rec)) return res.status(403).send('Bu rapora erişim yetkiniz yok.');
+    const clean = safeAsciiFilename(rec.company_name || 'Sirket');
+    runtime.renderEdgePdf(`http://127.0.0.1:${PORT}/api/annual-evals/${rec.id}/reports/yep`, `annual_yep_${rec.id}`, `YEP_Yillik_Egitim_Plani_${clean}`, res);
+});
+
 app.get('/api/annual-evals/:id/reports/bundle-pdf', async (req, res) => {
     const rec = db.prepare('SELECT * FROM annual_evaluations WHERE id=?').get(req.params.id);
     if (!rec) return res.status(404).send('Kayıt bulunamadı');
@@ -1601,7 +1909,8 @@ app.get('/api/annual-evals/:id/reports/bundle-pdf', async (req, res) => {
 
         const urls = [
             `http://127.0.0.1:${PORT}/api/annual-evals/${rec.id}/reports/ydr-download-pdf`,
-            `http://127.0.0.1:${PORT}/api/annual-evals/${rec.id}/reports/ycp-download-pdf`
+            `http://127.0.0.1:${PORT}/api/annual-evals/${rec.id}/reports/ycp-download-pdf`,
+            `http://127.0.0.1:${PORT}/api/annual-evals/${rec.id}/reports/yep-download-pdf`
         ];
         for (let i = 0; i < urls.length; i++) {
             const r = await fetch(urls[i], { headers: authHeaders });
@@ -1620,7 +1929,7 @@ app.get('/api/annual-evals/:id/reports/bundle-pdf', async (req, res) => {
         });
         const clean = safeAsciiFilename(rec.company_name || 'Sirket');
         res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="Yil_Sonu_YDR_YCP_${clean}.pdf"`);
+        res.setHeader('Content-Disposition', `attachment; filename="Yil_Sonu_YDR_YCP_YEP_${clean}.pdf"`);
         const s = fs.createReadStream(mergedPdfPath);
         s.pipe(res);
         s.on('close', () => setTimeout(() => { [...tempFiles, mergedPdfPath].forEach(f => { try { fs.unlinkSync(f); } catch (_) {} }); }, 4000));

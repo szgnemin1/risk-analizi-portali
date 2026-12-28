@@ -2718,7 +2718,7 @@
                                         <h4 class="text-xs font-black text-slate-800 uppercase tracking-wide flex items-center gap-2">
                                             <i class="fa-solid fa-list-check text-amber-600"></i><span>1C. Saha Durumunu Seç (7 Soru)</span>
                                         </h4>
-                                        <p class="text-[11px] text-slate-500 mt-0.5">Her madde için Gerekli/Gerek Yok ve Yapıldı/Yapılmadı seçin; YÇP (Tatbikat, İlkyardım, Eğitim dahil) ve YDR otomatik dolacaktır.</p>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">Her madde için Gerekli/Gerek Yok ve Yapıldı/Yapılmadı seçin; Yangın Tatbikatı, İlkyardım ve Yüksekte Çalışma <strong>YEP (1.0.2)</strong> belgesine otomatik senkronlanır.</p>
                                     </div>
                                     <div id="annChecksContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
                                 </div>
@@ -2825,27 +2825,38 @@
                     <div class="bg-gradient-to-r from-amber-600 via-blue-600 to-emerald-600 rounded-2xl p-5 shadow-lg text-white flex items-center justify-between flex-wrap gap-3">
                         <div>
                             <h4 class="text-base font-black flex items-center gap-2"><i class="fa-solid fa-check-double"></i><span>Evraklar Hazır! Çıktı veya PDF İndirebilirsiniz</span></h4>
-                            <p id="annStep4Summary" class="text-xs text-white/90 mt-1">Seçili firma için Yıllık Çalışma Planı (YÇP) ve Yıllık Değerlendirme Raporu (YDR) kaydedildi.</p>
+                            <p id="annStep4Summary" class="text-xs text-white/90 mt-1">Seçili firma için Yıllık Çalışma Planı (YÇP), Yıllık Eğitim Planı (YEP) ve Yıllık Değerlendirme Raporu (YDR) kaydedildi.</p>
                         </div>
                         <button onclick="downloadAnnualPdf('bundle-pdf')" class="px-6 py-3 bg-white hover:bg-slate-100 text-slate-900 rounded-xl text-xs font-black shadow-md transition flex items-center gap-2">
-                            <i class="fa-solid fa-layer-group text-emerald-600 text-base"></i><span>İkisini Tek PDF İndir (YDR + YÇP)</span>
+                            <i class="fa-solid fa-layer-group text-emerald-600 text-base"></i><span>Üçünü Tek PDF İndir (YDR + YÇP + YEP)</span>
                         </button>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="bg-white rounded-2xl border border-blue-200 p-5 shadow-sm flex flex-col justify-between space-y-4">
                             <div>
                                 <div class="text-xs font-black text-blue-600 uppercase">Belge 1</div>
                                 <h5 class="text-base font-black text-slate-900 mt-1">İSG Yıllık Çalışma Planı (YÇP)</h5>
-                                <p class="text-xs text-slate-500 mt-1">Yatay A4 • 2. adımda düzenlediğiniz faaliyetler ve P/G işaretleriyle birebir basılır.</p>
+                                <p class="text-xs text-slate-500 mt-1">Yatay A4 • Birleştirilmiş muayene satırları ve P/G işaretleriyle birebir basılır.</p>
                             </div>
                             <div class="grid grid-cols-2 gap-2">
                                 <button onclick="openAnnualReport('ycp')" class="py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-800 rounded-xl text-xs font-bold transition"><i class="fa-solid fa-print mr-1.5"></i>Önizle / Yazdır</button>
                                 <button onclick="downloadAnnualPdf('ycp-download-pdf')" class="py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition"><i class="fa-solid fa-file-pdf mr-1.5"></i>PDF İndir</button>
                             </div>
                         </div>
+                        <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm flex flex-col justify-between space-y-4">
+                            <div>
+                                <div class="text-xs font-black text-emerald-600 uppercase">Belge 2</div>
+                                <h5 class="text-base font-black text-slate-900 mt-1">İSG Yıllık Eğitim Planı (YEP — 1.0.2)</h5>
+                                <p class="text-xs text-slate-500 mt-1">Yatay A4 • Temel/Sağlık/Teknik eğitimler, Yangın Tatbikatı ve İlkyardımcı Eğitimi otomatik senkron.</p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="openAnnualReport('yep')" class="py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold transition"><i class="fa-solid fa-print mr-1.5"></i>Önizle / Yazdır</button>
+                                <button onclick="downloadAnnualPdf('yep-download-pdf')" class="py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition"><i class="fa-solid fa-file-pdf mr-1.5"></i>PDF İndir</button>
+                            </div>
+                        </div>
                         <div class="bg-white rounded-2xl border border-amber-200 p-5 shadow-sm flex flex-col justify-between space-y-4">
                             <div>
-                                <div class="text-xs font-black text-amber-600 uppercase">Belge 2</div>
+                                <div class="text-xs font-black text-amber-600 uppercase">Belge 3</div>
                                 <h5 class="text-base font-black text-slate-900 mt-1">İSG Yıllık Değerlendirme Raporu (YDR)</h5>
                                 <p class="text-xs text-slate-500 mt-1">Yatay A4 • 3. adımda düzenlediğiniz satırlar, tarihler ve İGU/İH/İşveren imza bloğuyla basılır.</p>
                             </div>

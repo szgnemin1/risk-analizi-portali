@@ -1322,10 +1322,8 @@ function getCompanyYcpPlanData(company) {
     const isKurulRequired = empCount >= 50;
 
     const rawDefaults = [
-        { group: 'İşe Giriş Muayene', desc: 'Muayenelerinin yapılması.', resp: 'İşyeri Hekimi', type: 'ongoing' },
-        { group: 'İşe Giriş Muayene', desc: 'Tetkiklerinin yapılması.', resp: 'İşyeri Hekimi', type: 'ongoing' },
-        { group: 'İşe Giriş Periyodik', desc: 'Periyodik Muayenelerinin yapılması.', resp: 'İşyeri Hekimi', type: 'ongoing' },
-        { group: 'İşe Giriş Periyodik', desc: 'Periyodik Tetkiklerinin Yapılması.', resp: 'İşyeri Hekimi', type: 'ongoing' },
+        { group: 'İşe Giriş Muayene', desc: 'Muayenelerinin yapılması. / Tetkiklerinin yapılması.', resp: 'İşyeri Hekimi', type: 'ongoing' },
+        { group: 'İşe Giriş Periyodik', desc: 'Periyodik Muayenelerinin yapılması. / Periyodik Tetkiklerinin yapılması.', resp: 'İşyeri Hekimi', type: 'ongoing' },
         { group: '', desc: 'İşletme İş Hijyeni ortam ölçümleri (Termal Konfor, Toz, Aydınlatma, Gürültü, VOC, Titreşim vb.)', resp: 'İşveren', type: 'annual' },
         { group: '', desc: 'İş Ekipmanları - İş Makinaları teknik periyodik kontrollerinin yapılması. (Kompresör / Tezgah / Makine / Vinç / Asansör / Forklift / Transpalet / Loader vb.)', resp: 'İşveren', type: 'ongoing' },
         { group: '', desc: 'Elektrik Ekip. Periyodik Kont. yapılması. (Trafo / Jeneratör / Ana-tali panolar / Paratoner / Topraklama ve kaçak akım röleleri açma süreleri raporları vb.)', resp: 'İşveren', type: 'annual' },
