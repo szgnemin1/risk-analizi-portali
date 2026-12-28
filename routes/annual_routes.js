@@ -1147,8 +1147,10 @@ function buildStandaloneYcpFromChecks(rec, checks) {
     const ongoingMonths = Array.from({ length: 12 - publishMonth + 1 }, (_, i) => publishMonth + i);
     let acts = [...(basePlan.activities || [])];
 
+    const trLower = (s) => String(s || '').toLocaleLowerCase('tr-TR');
+
     if (empCount < 50) {
-        acts = acts.filter(a => !(String(a.group || '').toLowerCase().includes('kurul')));
+        acts = acts.filter(a => !trLower(a.group).includes('kurul'));
     }
 
     const extractMonth = (dateVal) => {
@@ -1157,7 +1159,8 @@ function buildStandaloneYcpFromChecks(rec, checks) {
     };
 
     const ensureSpecialRow = (matchText, factory, cfg, defaultPendingMonth) => {
-        const idx = acts.findIndex(a => String(a.desc || '').toLowerCase().includes(matchText));
+        const needle = trLower(matchText);
+        const idx = acts.findIndex(a => trLower(a.desc).includes(needle));
         if (cfg && cfg.needed === 'gerek_yok') {
             if (idx !== -1) acts.splice(idx, 1);
             return;
@@ -1183,9 +1186,9 @@ function buildStandaloneYcpFromChecks(rec, checks) {
     };
 
     // Eksik yasal satır 1: Çalışan Temel İSG Eğitimleri
-    const temelEgitimMatch = 'temel isg eğitimlerinin';
-    if (!acts.some(a => String(a.desc || '').toLowerCase().includes(temelEgitimMatch))) {
-        const egitimPlanIdx = acts.findIndex(a => String(a.desc || '').toLowerCase().includes('yıllık eğitim planının'));
+    const temelEgitimMatch = trLower('temel isg eğitimlerinin');
+    if (!acts.some(a => trLower(a.desc).includes(temelEgitimMatch))) {
+        const egitimPlanIdx = acts.findIndex(a => trLower(a.desc).includes(trLower('yıllık eğitim planının')));
         const newEgitimRow = {
             no: 0,
             group: 'Eğitim',
@@ -1206,11 +1209,11 @@ function buildStandaloneYcpFromChecks(rec, checks) {
             group: 'Acil Durum',
             desc: 'Acil Durum Tahliye ve Yangın Tatbikatının yapılması ve raporlanması.',
             resp: 'İşveren / İGU / Acil Durum Ekipleri',
-            months: [Math.max(publishMonth, 6)],
+            months: [1],
             g_months: []
         }),
         checks && checks.tatbikat ? checks.tatbikat : null,
-        Math.max(publishMonth, 6)
+        1
     );
 
     // Eksik yasal satır 3: Sertifikalı İlkyardımcı Eğitimi
@@ -1221,23 +1224,23 @@ function buildStandaloneYcpFromChecks(rec, checks) {
             group: 'Eğitim',
             desc: 'Sertifikalı İlkyardımcı Eğitimi ve 3 yıllık güncelleme eğitimlerinin takibi.',
             resp: 'İşveren / Yetkili Eğitim Merkezi',
-            months: [publishMonth],
+            months: [1],
             g_months: []
         }),
         checks && checks.ilkyardim ? checks.ilkyardim : null,
-        publishMonth
+        1
     );
 
     // Yüksekte Çalışma Eğitimi
     const ycCfg = checks && checks.yuksekte_calisma;
-    const ycIdx = acts.findIndex(a => String(a.desc || '').toLowerCase().includes('yüksekte çalışma'));
+    const ycIdx = acts.findIndex(a => trLower(a.desc).includes(trLower('yüksekte çalışma')));
     if (ycCfg && ycCfg.needed === 'gerekli') {
         const ycRow = ycIdx !== -1 ? acts[ycIdx] : {
             no: 0,
             group: 'Eğitim',
             desc: 'Yüksekte Çalışma Eğitimi ve KKD/Ekipman Kontrollerinin yapılması.',
             resp: 'İş Güvenliği Uzmanı',
-            months: [publishMonth],
+            months: [1],
             g_months: []
         };
         if (ycCfg.status === 'yapildi') {
@@ -1246,11 +1249,11 @@ function buildStandaloneYcpFromChecks(rec, checks) {
                 ycRow.months = [mNum];
                 ycRow.g_months = [mNum];
             } else {
-                ycRow.months = [publishMonth];
+                ycRow.months = [1];
                 ycRow.g_months = [];
             }
         } else {
-            ycRow.months = [publishMonth];
+            ycRow.months = [1];
             ycRow.g_months = [];
         }
         if (ycIdx === -1) acts.push(ycRow);
@@ -1258,23 +1261,37 @@ function buildStandaloneYcpFromChecks(rec, checks) {
         acts.splice(ycIdx, 1);
     }
 
-    // RD & ADEP geçerlilik bazlı akıllı planlama
+    // RD & ADEP Hazırlanma / Güncelleme ayrımı:
+    // - Yapılmadı / tarih eksik -> Hazırlanması: Ocak [1], Güncellemesi: []
+    // - Yapıldı & çalışma yılı içinde yenilenecek -> Hazırlanması: [], Güncellemesi: [yenilenme ayı]
+    // - Yapıldı & süresi dolmuş -> Hazırlanması: [], Güncellemesi: [1]
+    // - Yapıldı & çalışma yılından sonra da geçerli -> Hazırlanması: [], Güncellemesi: []
     const rdCfg = checks && checks.risk_degerlendirmesi;
     if (rdCfg) {
         const rdVal = evaluateDocValidity(rdCfg, rec.hazard_class, wkYear);
         const rdPrepRow = acts.find(a =>
-            String(a.group || '').toLowerCase().includes('risk') &&
-            String(a.desc || '').toLowerCase().includes('hazırlanması')
+            trLower(a.group).includes(trLower('risk')) &&
+            trLower(a.desc).includes(trLower('hazırlanması'))
         );
-        if (rdPrepRow) {
-            if (rdVal.state === 'missing' || rdVal.state === 'expired') {
-                rdPrepRow.months = [publishMonth];
-            } else if (rdVal.state === 'renew_in_work_year') {
-                rdPrepRow.months = [rdVal.validUntilMonth || publishMonth];
-            } else {
-                rdPrepRow.months = [];
+        const rdUpdateRow = acts.find(a =>
+            trLower(a.group).includes(trLower('risk')) &&
+            trLower(a.desc).includes(trLower('güncellemesi'))
+        );
+        if (rdCfg.status === 'yapilmadi' || rdVal.state === 'missing') {
+            if (rdPrepRow) { rdPrepRow.months = [1]; rdPrepRow.g_months = []; }
+            if (rdUpdateRow) { rdUpdateRow.months = []; rdUpdateRow.g_months = []; }
+        } else {
+            if (rdPrepRow) { rdPrepRow.months = []; rdPrepRow.g_months = []; }
+            if (rdUpdateRow) {
+                if (rdVal.state === 'renew_in_work_year') {
+                    rdUpdateRow.months = [rdVal.validUntilMonth || 1];
+                } else if (rdVal.state === 'expired') {
+                    rdUpdateRow.months = [1];
+                } else {
+                    rdUpdateRow.months = [];
+                }
+                rdUpdateRow.g_months = [];
             }
-            rdPrepRow.g_months = [];
         }
     }
 
@@ -1282,18 +1299,28 @@ function buildStandaloneYcpFromChecks(rec, checks) {
     if (adepCfg) {
         const adepVal = evaluateDocValidity(adepCfg, rec.hazard_class, wkYear);
         const adepPrepRow = acts.find(a =>
-            String(a.group || '').toLowerCase().includes('acil durum') &&
-            String(a.desc || '').toLowerCase().includes('plan hazırlanması')
+            trLower(a.group).includes(trLower('acil durum')) &&
+            trLower(a.desc).includes(trLower('plan hazırlanması'))
         );
-        if (adepPrepRow) {
-            if (adepVal.state === 'missing' || adepVal.state === 'expired') {
-                adepPrepRow.months = [publishMonth];
-            } else if (adepVal.state === 'renew_in_work_year') {
-                adepPrepRow.months = [adepVal.validUntilMonth || publishMonth];
-            } else {
-                adepPrepRow.months = [];
+        const adepUpdateRow = acts.find(a =>
+            trLower(a.group).includes(trLower('acil durum')) &&
+            trLower(a.desc).includes(trLower('plan güncellemesi'))
+        );
+        if (adepCfg.status === 'yapilmadi' || adepVal.state === 'missing') {
+            if (adepPrepRow) { adepPrepRow.months = [1]; adepPrepRow.g_months = []; }
+            if (adepUpdateRow) { adepUpdateRow.months = []; adepUpdateRow.g_months = []; }
+        } else {
+            if (adepPrepRow) { adepPrepRow.months = []; adepPrepRow.g_months = []; }
+            if (adepUpdateRow) {
+                if (adepVal.state === 'renew_in_work_year') {
+                    adepUpdateRow.months = [adepVal.validUntilMonth || 1];
+                } else if (adepVal.state === 'expired') {
+                    adepUpdateRow.months = [1];
+                } else {
+                    adepUpdateRow.months = [];
+                }
+                adepUpdateRow.g_months = [];
             }
-            adepPrepRow.g_months = [];
         }
     }
 
@@ -1307,7 +1334,7 @@ function buildStandaloneYcpFromChecks(rec, checks) {
     for (const rule of syncMap) {
         const cfg = checks && checks[rule.key];
         if (!cfg) continue;
-        const row = acts.find(a => String(a.desc || '').toLowerCase().includes(rule.match));
+        const row = acts.find(a => trLower(a.desc).includes(trLower(rule.match)));
         if (!row) continue;
         if (cfg.needed === 'gerek_yok') {
             row.months = [];
@@ -1321,7 +1348,7 @@ function buildStandaloneYcpFromChecks(rec, checks) {
                 row.g_months.sort((a, b) => a - b);
             }
         } else {
-            if (row.months.length === 0) row.months = [publishMonth];
+            row.months = [1];
             row.g_months = [];
         }
     }
