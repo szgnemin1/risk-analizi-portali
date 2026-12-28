@@ -2710,6 +2710,45 @@
                                             </div>
                                         </div>
                                     </div>
+
+                                    <!-- YEP Bölüm 5: Temel İSG Eğitimi Yenileme -->
+                                    <div class="mt-2.5 p-3 rounded-xl bg-emerald-50/50 border border-emerald-200">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <div class="text-[11px] font-black text-emerald-950 flex items-center gap-1.5">
+                                                <i class="fa-solid fa-graduation-cap text-emerald-600"></i>
+                                                <span>Temel İSG Eğitimi Yenileme (YEP — Bölüm 5)</span>
+                                            </div>
+                                            <div id="annEduRenewBadge" class="text-[10px] font-bold px-2.5 py-1 rounded-lg border bg-slate-100 border-slate-200 text-slate-600">
+                                                Yenileme gerekli değil — hiçbir ay işaretlenmez
+                                            </div>
+                                        </div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 text-[11px]">
+                                            <div>
+                                                <label class="block text-[9px] font-bold text-slate-500 mb-0.5">Yenileme Eğitimi Gerekli mi?</label>
+                                                <select id="annEduRenewNeeded" onchange="toggleAnnEduRenewMonth()" class="w-full px-2 py-1.5 bg-white border border-emerald-200 rounded font-semibold">
+                                                    <option value="gerek_yok" selected>Gerekli Değil (Aylar Boş)</option>
+                                                    <option value="gerekli">Gerekli — Ay Seç</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="block text-[9px] font-bold text-slate-500 mb-0.5">Planlanan Yenileme Ayı</label>
+                                                <select id="annEduRenewMonth" onchange="toggleAnnEduRenewMonth()" disabled class="w-full px-2 py-1.5 bg-white border border-emerald-200 rounded font-semibold disabled:opacity-50 disabled:bg-slate-100 disabled:cursor-not-allowed">
+                                                    <option value="1">Ocak</option>
+                                                    <option value="2">Şubat</option>
+                                                    <option value="3">Mart</option>
+                                                    <option value="4">Nisan</option>
+                                                    <option value="5">Mayıs</option>
+                                                    <option value="6">Haziran</option>
+                                                    <option value="7">Temmuz</option>
+                                                    <option value="8">Ağustos</option>
+                                                    <option value="9">Eylül</option>
+                                                    <option value="10">Ekim</option>
+                                                    <option value="11">Kasım</option>
+                                                    <option value="12">Aralık</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <!-- 1C: SAHA DURUMU (7 SORU) -->
@@ -9203,6 +9242,26 @@
             }
         }
 
+        function toggleAnnEduRenewMonth() {
+            const needEl = document.getElementById('annEduRenewNeeded');
+            const monthEl = document.getElementById('annEduRenewMonth');
+            const badgeEl = document.getElementById('annEduRenewBadge');
+            if (!needEl || !monthEl) return;
+            const needed = needEl.value === 'gerekli';
+            monthEl.disabled = !needed;
+            if (badgeEl) {
+                const names = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+                if (needed) {
+                    const mIdx = Math.min(12, Math.max(1, parseInt(monthEl.value, 10) || 1)) - 1;
+                    badgeEl.className = 'text-[10px] font-bold px-2.5 py-1 rounded-lg border bg-emerald-100 border-emerald-300 text-emerald-900';
+                    badgeEl.textContent = `Planlanan ay: ${names[mIdx]}`;
+                } else {
+                    badgeEl.className = 'text-[10px] font-bold px-2.5 py-1 rounded-lg border bg-slate-100 border-slate-200 text-slate-600';
+                    badgeEl.textContent = 'Yenileme gerekli değil — hiçbir ay işaretlenmez';
+                }
+            }
+        }
+
         function collectAnnualChecks() {
             const checks = {};
             document.querySelectorAll('[data-ann-check]').forEach(el => {
@@ -9221,6 +9280,12 @@
                 status: (document.getElementById('annAdepStatus') || {}).value || 'yapildi',
                 date: ((document.getElementById('annAdepDate') || {}).value || '').trim(),
                 rev_no: ((document.getElementById('annAdepRevNo') || {}).value || '00').trim() || '00'
+            };
+            const eduNeed = (document.getElementById('annEduRenewNeeded') || {}).value === 'gerekli' ? 'gerekli' : 'gerek_yok';
+            const eduMonth = parseInt((document.getElementById('annEduRenewMonth') || {}).value, 10) || 1;
+            checks.egitim_yenileme = {
+                needed: eduNeed,
+                month: eduNeed === 'gerekli' ? Math.min(12, Math.max(1, eduMonth)) : 0
             };
             return checks;
         }
@@ -9419,6 +9484,12 @@
             document.getElementById('annAdepStatus').value = adep.status || 'yapildi';
             document.getElementById('annAdepDate').value = adep.date || '';
             document.getElementById('annAdepRevNo').value = adep.rev_no || '00';
+            const eduRenew = checks.egitim_yenileme || {};
+            const eduRenewNeedEl = document.getElementById('annEduRenewNeeded');
+            const eduRenewMonthEl = document.getElementById('annEduRenewMonth');
+            if (eduRenewNeedEl) eduRenewNeedEl.value = eduRenew.needed === 'gerekli' ? 'gerekli' : 'gerek_yok';
+            if (eduRenewMonthEl) eduRenewMonthEl.value = String((eduRenew.month >= 1 && eduRenew.month <= 12) ? eduRenew.month : 1);
+            toggleAnnEduRenewMonth();
             renderAnnualChecks(checks);
             updateAnnualDocValidityBadges();
             renderAnnualTables();
@@ -9481,6 +9552,11 @@
             document.getElementById('annAdepStatus').value = 'yapildi';
             document.getElementById('annAdepDate').value = '';
             document.getElementById('annAdepRevNo').value = '00';
+            const eduRenewNeedEl = document.getElementById('annEduRenewNeeded');
+            const eduRenewMonthEl = document.getElementById('annEduRenewMonth');
+            if (eduRenewNeedEl) eduRenewNeedEl.value = 'gerek_yok';
+            if (eduRenewMonthEl) eduRenewMonthEl.value = '1';
+            toggleAnnEduRenewMonth();
             renderAnnualChecks({});
             updateAnnualDocValidityBadges();
             renderAnnualTables();

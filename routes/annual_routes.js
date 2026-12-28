@@ -1652,6 +1652,42 @@ function generateYepReport(rec, autoPrint = false) {
         </tr>`).join('');
 
     const months = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
+    const renewCfg = checks.egitim_yenileme || {};
+    const renewNeeded = renewCfg.needed === 'gerekli';
+    const rawRenewMonth = parseInt(renewCfg.month, 10) || 0;
+    const validRenewMonth = (renewNeeded && rawRenewMonth >= 1 && rawRenewMonth <= 12) ? rawRenewMonth : 0;
+    const renewHeaderNote = validRenewMonth
+        ? `Planlanan Yenileme Ayı: <strong>${months[validRenewMonth - 1]}</strong>`
+        : 'Durum: <strong>Yenileme Gerekli Değil</strong>';
+
+    const yepHeaderHtml = `
+  <table class="yep-header">
+    <tr>
+      <th colspan="6" class="yep-title">${workYear} YILI İSG YILLIK EĞİTİM PLANI (1.0.2 YEP)</th>
+    </tr>
+    <tr class="yep-meta">
+      <td style="width:32%;"><strong>İşyeri:</strong> ${esc(rec.company_name)}</td>
+      <td style="width:18%;"><strong>SGK No:</strong> ${esc(rec.sgk_sicil_no || '-')}</td>
+      <td style="width:12%;"><strong>NACE:</strong> ${esc(rec.nace_code || '-')}</td>
+      <td style="width:14%;" class="c"><strong>Sınıf:</strong> ${esc(periods.hazard_label)}</td>
+      <td style="width:11%;" class="c"><strong>Tarih:</strong> ${esc(ycpPrepDate)}</td>
+      <td style="width:13%;" class="c"><strong>ÇT:</strong>16s | <strong>T:</strong>12s | <strong>AT:</strong>8s</td>
+    </tr>
+  </table>`;
+
+    const yepHeaderPage2Html = `
+  <table class="yep-header">
+    <tr>
+      <th colspan="4" class="yep-title yep-title-sm">${workYear} YILI İSG YILLIK EĞİTİM PLANI (1.0.2 YEP) — Sayfa 2 / 2</th>
+    </tr>
+    <tr class="yep-meta">
+      <td style="width:42%;"><strong>İşyeri:</strong> ${esc(rec.company_name)}</td>
+      <td style="width:22%;"><strong>SGK No:</strong> ${esc(rec.sgk_sicil_no || '-')}</td>
+      <td style="width:18%;" class="c"><strong>Sınıf:</strong> ${esc(periods.hazard_label)}</td>
+      <td style="width:18%;" class="c"><strong>Tarih:</strong> ${esc(ycpPrepDate)}</td>
+    </tr>
+  </table>`;
+
     const signBlock = `
         <table class="sign-table">
             <tr>
@@ -1674,200 +1710,224 @@ function generateYepReport(rec, autoPrint = false) {
 <style>
   @page { size: A4 landscape; margin: 7mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #000; margin: 0; padding: 6px; background: #fff; }
+  html, body { font-family: Arial, Helvetica, sans-serif; font-size: 7.4pt; color: #000; margin: 0; padding: 0; background: #e2e8f0; }
+  .yep-toolbar { width: 283mm; margin: 10px auto 8px; display: flex; justify-content: space-between; align-items: center; background: #eff6ff; border: 1px solid #93c5fd; padding: 6px 12px; border-radius: 6px; }
+  .yep-page { width: 283mm; min-height: 196mm; margin: 0 auto 12px; padding: 5mm; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,0.12); display: flex; flex-direction: column; }
   .yep-header { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
-  .yep-header td, .yep-header th { border: 1px solid #000; padding: 3px 5px; }
-  .yep-title { background: #dbeafe; font-size: 13pt; font-weight: 900; text-align: center; letter-spacing: 0.4px; }
-  .yep-meta { font-size: 7.5pt; background: #f8fafc; }
-  .yep-table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
-  .yep-table th, .yep-table td { border: 1px solid #000; padding: 2px 3.5px; vertical-align: middle; line-height: 1.2; }
-  .yep-table thead th { background: #8eb4e3; font-size: 7.2pt; font-weight: 700; text-align: center; }
-  .sec-row td { background: #d9d9d9; font-weight: 700; font-size: 7.5pt; }
+  .yep-header td, .yep-header th { border: 1px solid #000; padding: 2.5px 5px; color: #000; }
+  .yep-title { background: #dbeafe; font-size: 12pt; font-weight: 900; text-align: center; letter-spacing: 0.4px; }
+  .yep-title-sm { font-size: 10.5pt; }
+  .yep-meta { font-size: 7.2pt; background: #f8fafc; }
+  .yep-table { width: 100%; border-collapse: collapse; margin-bottom: 5px; table-layout: fixed; }
+  .yep-table th, .yep-table td { border: 1px solid #000; padding: 2px 3.5px; vertical-align: middle; line-height: 1.18; color: #000; word-wrap: break-word; overflow-wrap: break-word; }
+  .yep-table thead th { background: #dbeafe; font-size: 7pt; font-weight: 700; text-align: center; color: #000; }
+  .yep-table tr { page-break-inside: avoid; break-inside: avoid; }
+  .sec-row td { background: #eff6ff; font-weight: 700; font-size: 7.2pt; color: #000; padding: 2.5px 4px; }
   .c { text-align: center; }
-  .y-ct { background: #fffde7; }
-  .y-t { background: #fff9c4; }
+  .y-ct { background: #fffdf5; }
+  .y-t { background: #fffbeb; }
   .y-at { background: #f8fafc; }
   .hl { background: #fef08a !important; font-weight: 700; }
-  .sign-table { width: 100%; border-collapse: collapse; margin-top: 6px; page-break-inside: avoid; }
-  .sign-table th { border: 1px solid #000; background: #eff6ff; font-size: 7.5pt; padding: 3px; width: 33.33%; }
-  .sign-table td { border: 1px solid #000; height: 48px; text-align: center; vertical-align: bottom; padding: 4px; }
-  .sign-name { font-size: 8pt; font-weight: 700; }
-  .sign-cert { font-size: 6.8pt; color: #334155; }
-  .page-break { page-break-before: always; }
-  .sync-note { font-size: 7pt; color: #334155; margin-top: 2px; }
-  @media print { body { padding: 0; } .no-print { display: none !important; } }
+  .yep-month-th { background: #eff6ff; font-size: 6.6pt; padding: 2.5px 2px; width: 8.333%; font-weight: 700; }
+  .yep-month-cell { height: 22px; font-weight: 700; font-size: 7.5pt; text-align: center; }
+  .yep-month-active { background: #dcfce7 !important; color: #14532d !important; font-weight: 900; }
+  .sync-note { font-size: 6.8pt; color: #000; margin-top: 2px; padding: 2px 0; }
+  .sign-table { width: 100%; border-collapse: collapse; margin-top: auto; page-break-inside: avoid; break-inside: avoid; }
+  .sign-table th { border: 1px solid #000; background: #eff6ff; font-size: 7.3pt; padding: 3px; width: 33.333%; color: #000; }
+  .sign-table td { border: 1px solid #000; height: 48px; text-align: center; vertical-align: bottom; padding: 4px; color: #000; }
+  .sign-name { font-size: 7.8pt; font-weight: 700; color: #000; }
+  .sign-cert { font-size: 6.6pt; color: #000; }
+  @media print {
+    html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+    .no-print { display: none !important; }
+    .yep-page {
+      width: 100% !important;
+      height: 196mm !important;
+      min-height: 196mm !important;
+      max-height: 196mm !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      overflow: hidden !important;
+      display: flex !important;
+      flex-direction: column !important;
+      page-break-after: always;
+      break-after: page;
+    }
+    .yep-page:last-of-type {
+      page-break-after: auto;
+      break-after: auto;
+    }
+  }
 </style>
 </head>
 <body>
-  <div class="no-print" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;background:#eff6ff;border:1px solid #93c5fd;padding:6px 10px;border-radius:6px;">
+  <div class="no-print yep-toolbar">
     <strong>1.0.2 YEP — ${esc(rec.company_name)} (${workYear})</strong>
     <button onclick="window.print()" style="background:#1d4ed8;color:#fff;border:none;padding:6px 12px;border-radius:4px;font-weight:700;cursor:pointer;">Yazdır / PDF Kaydet</button>
   </div>
 
-  <table class="yep-header">
-    <tr>
-      <th colspan="6" class="yep-title">${workYear} YILI İSG YILLIK EĞİTİM PLANI (1.0.2 YEP)</th>
-    </tr>
-    <tr class="yep-meta">
-      <td style="width:32%;"><strong>İşyeri:</strong> ${esc(rec.company_name)}</td>
-      <td style="width:18%;"><strong>SGK No:</strong> ${esc(rec.sgk_sicil_no || '-')}</td>
-      <td style="width:13%;"><strong>NACE:</strong> ${esc(rec.nace_code || '-')}</td>
-      <td style="width:13%;" class="c"><strong>Sınıf:</strong> ${esc(periods.hazard_label)}</td>
-      <td style="width:12%;" class="c"><strong>Tarih:</strong> ${esc(ycpPrepDate)}</td>
-      <td style="width:12%;" class="c"><strong>ÇT:</strong>16s | <strong>T:</strong>12s | <strong>AT:</strong>8s</td>
-    </tr>
-  </table>
+  <div class="yep-page">
+    ${yepHeaderHtml}
 
-  <table class="yep-table">
-    <thead>
-      <tr>
-        <th style="width:3%;">No</th>
-        <th style="width:28%;">EĞİTİM KONULARI</th>
-        <th style="width:10%;">EĞİTİM TARİHİ</th>
-        <th style="width:4%;">ÇT dk</th><th style="width:4%;">ÇT s</th>
-        <th style="width:4%;">T dk</th><th style="width:4%;">T s</th>
-        <th style="width:4%;">AT dk</th><th style="width:4%;">AT s</th>
-        <th style="width:10%;">KATILANLAR</th>
-        <th style="width:21%;">EĞİTİMİN HEDEF VE AMACI</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr class="sec-row"><td colspan="11">1- TEMEL EĞİTİM (Her işe girişte — İş başı tarihine göre 3 ay içerisinde tamamlanır.)</td></tr>
-      ${renderTopicRows(sec1, '2.0', '1.0', '1.0')}
-      <tr class="sec-row"><td colspan="11">2- SAĞLIK KONULARI</td></tr>
-      ${renderTopicRows(sec2, '3.0', '3.0', '1.0')}
-      <tr class="sec-row"><td colspan="11">3- TEKNİK KONULAR</td></tr>
-      ${renderTopicRows(sec3, '7.0', '5.0', '4.0')}
-    </tbody>
-  </table>
-
-  <div class="page-break"></div>
-
-  <table class="yep-table">
-    <thead>
-      <tr>
-        <th style="width:4%;">No</th>
-        <th style="width:36%;">4- İşe ve işyerine özgü riskler (${isAz ? 'Az Tehlikeli Sınıf' : 'Tehlikeli / Çok Tehlikeli Sınıf'})</th>
-        <th style="width:6%;">Durum</th>
-        <th style="width:12%;">Eğitim Tarihi</th>
-        <th style="width:7%;">ÇT (dk)</th>
-        <th style="width:7%;">T (dk)</th>
-        <th style="width:7%;">AT (dk)</th>
-        <th style="width:21%;">Katılanlar / Not</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${sec4.map(r => `
+    <table class="yep-table">
+      <thead>
         <tr>
-          <td class="c">${esc(r[0])}</td>
-          <td>${esc(r[1])}</td>
-          <td class="c" style="font-weight:900;color:${r[2] === '✓' ? '#166534' : '#64748b'};">${esc(r[2])}</td>
-          <td class="c">Her İşe Girişte</td>
-          <td class="c y-ct ${isCok ? 'hl' : ''}">${esc(r[3])}</td>
-          <td class="c y-t ${!isAz && !isCok ? 'hl' : ''}">${esc(r[4])}</td>
-          <td class="c y-at ${isAz ? 'hl' : ''}">${esc(r[5])}</td>
+          <th style="width:3%;">No</th>
+          <th style="width:28%;">EĞİTİM KONULARI</th>
+          <th style="width:10%;">EĞİTİM TARİHİ</th>
+          <th style="width:4%;">ÇT dk</th><th style="width:4%;">ÇT s</th>
+          <th style="width:4%;">T dk</th><th style="width:4%;">T s</th>
+          <th style="width:4%;">AT dk</th><th style="width:4%;">AT s</th>
+          <th style="width:10%;">KATILANLAR</th>
+          <th style="width:21%;">EĞİTİMİN HEDEF VE AMACI</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="sec-row"><td colspan="11">1- TEMEL EĞİTİM (Her işe girişte — İş başı tarihine göre 3 ay içerisinde tamamlanır.)</td></tr>
+        ${renderTopicRows(sec1, '2.0', '1.0', '1.0')}
+        <tr class="sec-row"><td colspan="11">2- SAĞLIK KONULARI</td></tr>
+        ${renderTopicRows(sec2, '3.0', '3.0', '1.0')}
+        <tr class="sec-row"><td colspan="11">3- TEKNİK KONULAR</td></tr>
+        ${renderTopicRows(sec3, '7.0', '5.0', '4.0')}
+      </tbody>
+    </table>
+
+    ${signBlock}
+  </div>
+
+  <div class="yep-page">
+    ${yepHeaderPage2Html}
+
+    <table class="yep-table">
+      <thead>
+        <tr>
+          <th style="width:4%;">No</th>
+          <th style="width:36%;">4- İşe ve işyerine özgü riskler (${isAz ? 'Az Tehlikeli Sınıf' : 'Tehlikeli / Çok Tehlikeli Sınıf'})</th>
+          <th style="width:6%;">Durum</th>
+          <th style="width:12%;">Eğitim Tarihi</th>
+          <th style="width:7%;">ÇT (dk)</th>
+          <th style="width:7%;">T (dk)</th>
+          <th style="width:7%;">AT (dk)</th>
+          <th style="width:21%;">Katılanlar / Not</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${sec4.map(r => `
+          <tr>
+            <td class="c">${esc(r[0])}</td>
+            <td>${esc(r[1])}</td>
+            <td class="c" style="font-weight:900;color:${r[2] === '✓' ? '#166534' : '#64748b'};">${esc(r[2])}</td>
+            <td class="c">Her İşe Girişte</td>
+            <td class="c y-ct ${isCok ? 'hl' : ''}">${esc(r[3])}</td>
+            <td class="c y-t ${!isAz && !isCok ? 'hl' : ''}">${esc(r[4])}</td>
+            <td class="c y-at ${isAz ? 'hl' : ''}">${esc(r[5])}</td>
+            <td class="c">Tüm Çalışan Personel</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>
+
+    <table class="yep-table" data-yep-section="5">
+      <tbody>
+        <tr class="sec-row"><td colspan="12">5- TEMEL EĞİTİM (Yenileme) — ${workYear} Yılı Planlanan Ders Saati: <strong>${periods.egitim_hours}.00 Saat</strong> (${esc(periods.egitim_freq)}) — ${renewHeaderNote}</td></tr>
+        <tr>${months.map(m => `<th class="yep-month-th">${m}</th>`).join('')}</tr>
+        <tr>${months.map((_, idx) => {
+            const isActive = validRenewMonth > 0 && (idx + 1) === validRenewMonth;
+            return `<td class="yep-month-cell${isActive ? ' yep-month-active' : ''}">${isActive ? periods.egitim_hours + ' s' : ''}</td>`;
+        }).join('')}</tr>
+      </tbody>
+    </table>
+
+    <table class="yep-table">
+      <thead>
+        <tr>
+          <th style="width:3%;">No</th>
+          <th style="width:21%;">6- MESLEKİ EĞİTİMLER</th>
+          <th style="width:14%;">Eğitim Tarihi / Durum</th>
+          <th style="width:11%;">Kişi Sayısı</th>
+          <th style="width:8%;">Yenileme Periyodu</th>
+          <th style="width:10%;">Yenileme Tarihi</th>
+          <th style="width:11%;">Katılanlar</th>
+          <th style="width:22%;">Eğitimin Hedef ve Amacı</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="c">a)</td>
+          <td><strong>Sertifikalı İlk Yardımcı Eğitimi</strong></td>
+          <td class="c">${ilkyardimSync.badge}<br>${ilkyardimSync.dateText}</td>
+          <td class="c" style="font-size:6.6pt;">1/10 ÇT | 1/15 T | 1/20 AT<br>${ilkyardimSync.reqCountText}</td>
+          <td class="c">3 Yılda Bir</td>
+          <td class="c"><strong>${ilkyardimSync.renewalDate}</strong></td>
+          <td class="c">Acil durum ilkyardımcı personel</td>
+          <td style="font-size:6.8pt;">Herhangi bir ilkyardımlı vakada hayati ilkyardım müdahalesini yapabilmek.</td>
+        </tr>
+        <tr>
+          <td class="c">b)</td>
+          <td><strong>Yangın Tatbikatı ve Söndürme Eğitimi</strong></td>
+          <td class="c">${tatbikatSync.badge}<br>${tatbikatSync.dateText}</td>
+          <td class="c" style="font-size:6.6pt;">1/30 ÇT | 1/40 T | 1/50 AT<br>${tatbikatSync.reqCountText}</td>
+          <td class="c">Her Yıl</td>
+          <td class="c"><strong>${tatbikatSync.renewalDate}</strong></td>
           <td class="c">Tüm Çalışan Personel</td>
-        </tr>`).join('')}
-    </tbody>
-  </table>
+          <td style="font-size:6.8pt;">Acil durum tahliye ve yangına ilk müdahale tatbikatı uygulanması.</td>
+        </tr>
+        <tr>
+          <td class="c">c)</td>
+          <td>İş Makinaları Operatörlük Eğitimi</td>
+          <td class="c">Operatör değişikliğinde / işe girişte</td>
+          <td class="c">-</td>
+          <td class="c">Süresiz</td>
+          <td class="c">-</td>
+          <td class="c">İş Makinalarında Çalışan Personel</td>
+          <td style="font-size:6.6pt;">KTK 42. Madde uyarınca MEB onaylı operatörlük belgesi alınması zorunludur.</td>
+        </tr>
+        <tr>
+          <td class="c">ç)</td>
+          <td>MYK Eğitimi</td>
+          <td class="c">Her İşe Girişte</td>
+          <td class="c">-</td>
+          <td class="c">Yönetmelik</td>
+          <td class="c">-</td>
+          <td class="c">MYK Gerektiren Personel</td>
+          <td style="font-size:6.8pt;">MYK Yönetmeliğine uygun şekilde takip edilir.</td>
+        </tr>
+        <tr>
+          <td class="c">d)</td>
+          <td>SRC Belgeleri Eğitimi</td>
+          <td class="c">Her İşe Girişte</td>
+          <td class="c">-</td>
+          <td class="c">SRC1-4 Süresiz<br>SRC5 5 Yıl</td>
+          <td class="c">-</td>
+          <td class="c">SRC Gerektiren Personel</td>
+          <td style="font-size:6.8pt;">Ticari araç kullanacak sürücü belgeleri takibi.</td>
+        </tr>
+        <tr>
+          <td class="c">e)</td>
+          <td>Psikoteknik Analiz Eğitimi</td>
+          <td class="c">Her İşe Girişte</td>
+          <td class="c">-</td>
+          <td class="c">5 Yılda Bir</td>
+          <td class="c">-</td>
+          <td class="c">SRC Gerektiren Personel</td>
+          <td style="font-size:6.8pt;">SRC belgeli ticari araç kullanacak personel için değerlendirme.</td>
+        </tr>
+        <tr>
+          <td class="c">f)</td>
+          <td>İş Başı Eğitimi</td>
+          <td class="c">Her İşe Girişte / Bölüm Değişikliğinde</td>
+          <td class="c">-</td>
+          <td class="c">-</td>
+          <td class="c">-</td>
+          <td class="c">Tüm Çalışan Personel</td>
+          <td style="font-size:6.8pt;">İşe ve bölüme özgü saha oryantasyon ve güvenli çalışma bilgilendirmesi.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="sync-note">* Sertifikalı İlk Yardımcı Eğitimi ve Yangın Tatbikatı / Söndürme Eğitimi satırları 1. Adım saha durumu verileriyle otomatik senkronlanır. (Cankaya OSGB)</div>
 
-  <table class="yep-table">
-    <tbody>
-      <tr class="sec-row"><td colspan="12">5- TEMEL EĞİTİM (Yenileme) — ${workYear} Yılı Planlanan Ders Saati: <strong>${periods.egitim_hours}.00 Saat</strong> (${esc(periods.egitim_freq)})</td></tr>
-      <tr>${months.map(m => `<th style="background:#e2e8f0;font-size:6.8pt;padding:2px;width:8.33%;">${m}</th>`).join('')}</tr>
-      <tr>${months.map((_, idx) => `<td class="c" style="height:18px;font-weight:700;${idx === 0 ? 'background:#dbeafe;' : ''}">${idx === 0 ? periods.egitim_hours + ' s' : ''}</td>`).join('')}</tr>
-    </tbody>
-  </table>
-
-  <table class="yep-table">
-    <thead>
-      <tr>
-        <th style="width:3%;">No</th>
-        <th style="width:21%;">6- MESLEKİ EĞİTİMLER</th>
-        <th style="width:14%;">Eğitim Tarihi / Durum</th>
-        <th style="width:11%;">Kişi Sayısı</th>
-        <th style="width:8%;">Yenileme Periyodu</th>
-        <th style="width:10%;">Yenileme Tarihi</th>
-        <th style="width:11%;">Katılanlar</th>
-        <th style="width:22%;">Eğitimin Hedef ve Amacı</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td class="c">a)</td>
-        <td><strong>Sertifikalı İlk Yardımcı Eğitimi</strong></td>
-        <td class="c">${ilkyardimSync.badge}<br>${ilkyardimSync.dateText}</td>
-        <td class="c" style="font-size:6.8pt;">1/10 ÇT | 1/15 T | 1/20 AT<br>${ilkyardimSync.reqCountText}</td>
-        <td class="c">3 Yılda Bir</td>
-        <td class="c"><strong>${ilkyardimSync.renewalDate}</strong></td>
-        <td class="c">Acil durum ilkyardımcı personel</td>
-        <td style="font-size:7pt;">Herhangi bir ilkyardımlı vakada hayati ilkyardım müdahalesini yapabilmek.</td>
-      </tr>
-      <tr>
-        <td class="c">b)</td>
-        <td><strong>Yangın Tatbikatı ve Söndürme Eğitimi</strong></td>
-        <td class="c">${tatbikatSync.badge}<br>${tatbikatSync.dateText}</td>
-        <td class="c" style="font-size:6.8pt;">1/30 ÇT | 1/40 T | 1/50 AT<br>${tatbikatSync.reqCountText}</td>
-        <td class="c">Her Yıl</td>
-        <td class="c"><strong>${tatbikatSync.renewalDate}</strong></td>
-        <td class="c">Tüm Çalışan Personel</td>
-        <td style="font-size:7pt;">Acil durum tahliye ve yangına ilk müdahale tatbikatı uygulanması.</td>
-      </tr>
-      <tr>
-        <td class="c">c)</td>
-        <td>İş Makinaları Operatörlük Eğitimi</td>
-        <td class="c">Operatör değişikliğinde / işe girişte</td>
-        <td class="c">-</td>
-        <td class="c">Süresiz</td>
-        <td class="c">-</td>
-        <td class="c">İş Makinalarında Çalışan Personel</td>
-        <td style="font-size:6.8pt;">KTK 42. Madde uyarınca MEB onaylı operatörlük belgesi alınması zorunludur.</td>
-      </tr>
-      <tr>
-        <td class="c">ç)</td>
-        <td>MYK Eğitimi</td>
-        <td class="c">Her İşe Girişte</td>
-        <td class="c">-</td>
-        <td class="c">Yönetmelik</td>
-        <td class="c">-</td>
-        <td class="c">MYK Gerektiren Personel</td>
-        <td style="font-size:7pt;">MYK Yönetmeliğine uygun şekilde takip edilir.</td>
-      </tr>
-      <tr>
-        <td class="c">d)</td>
-        <td>SRC Belgeleri Eğitimi</td>
-        <td class="c">Her İşe Girişte</td>
-        <td class="c">-</td>
-        <td class="c">SRC1-4 Süresiz<br>SRC5 5 Yıl</td>
-        <td class="c">-</td>
-        <td class="c">SRC Gerektiren Personel</td>
-        <td style="font-size:7pt;">Ticari araç kullanacak sürücü belgeleri takibi.</td>
-      </tr>
-      <tr>
-        <td class="c">e)</td>
-        <td>Psikoteknik Analiz Eğitimi</td>
-        <td class="c">Her İşe Girişte</td>
-        <td class="c">-</td>
-        <td class="c">5 Yılda Bir</td>
-        <td class="c">-</td>
-        <td class="c">SRC Gerektiren Personel</td>
-        <td style="font-size:7pt;">SRC belgeli ticari araç kullanacak personel için değerlendirme.</td>
-      </tr>
-      <tr>
-        <td class="c">f)</td>
-        <td>İş Başı Eğitimi</td>
-        <td class="c">Her İşe Girişte / Bölüm Değişikliğinde</td>
-        <td class="c">-</td>
-        <td class="c">-</td>
-        <td class="c">-</td>
-        <td class="c">Tüm Çalışan Personel</td>
-        <td style="font-size:7pt;">İşe ve bölüme özgü saha oryantasyon ve güvenli çalışma bilgilendirmesi.</td>
-      </tr>
-    </tbody>
-  </table>
-  <div class="sync-note">* Sertifikalı İlk Yardımcı Eğitimi ve Yangın Tatbikatı / Söndürme Eğitimi satırları 1. Adım saha durumu verileriyle otomatik senkronlanır. (Cankaya OSGB)</div>
-
-  ${signBlock}
+    ${signBlock}
+  </div>
   ${autoPrint ? '<script>window.onload = () => setTimeout(() => window.print(), 300);</script>' : ''}
 </body>
 </html>`;
