@@ -1437,12 +1437,17 @@ function generateYcpReport(company, db, autoPrint = false) {
     const specCert = rawSpecName ? formatYcpCert(company.specialist_cert_no || YCP_SPEC_CERT_MAP[rawSpecName] || '', 'İGU') : '';
     const docCert = rawDocName ? formatYcpCert(company.doctor_cert_no || YCP_DOC_CERT_MAP[rawDocName] || '', 'İH') : '';
     const employerName = String(company.employer_name || '').trim() || company.name || 'İşveren / İşveren Vekili';
+    const isEmployerSameAsCompany = employerName.trim().toLocaleLowerCase('tr-TR') === String(company.name || '').trim().toLocaleLowerCase('tr-TR');
     const sgkStr = company.sgk_sicil_no || '-';
     const naceStr = company.nace_code || '-';
 
     const months = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
     const escYcp = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const activities = plan.activities || [];
+    const ycpDense = activities.length > 13;
+    const ycpCellFont = ycpDense ? '6.4pt' : '7pt';
+    const ycpCellPad = ycpDense ? '0.8px 2px' : '1px 2px';
+    const ycpLineHeight = ycpDense ? '1.02' : '1.06';
 
     let rowsHtml = '';
     for (let i = 0; i < activities.length; i++) {
@@ -1501,14 +1506,14 @@ function generateYcpReport(company, db, autoPrint = false) {
     <style>
         @page {
             size: A4 landscape;
-            margin: 0 !important;
+            margin: 6mm;
         }
         * {
             box-sizing: border-box;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
         }
-        body {
+        html, body {
             margin: 0;
             padding: 0;
             background: #525659;
@@ -1551,22 +1556,21 @@ function generateYcpReport(company, db, autoPrint = false) {
 
         .page-wrapper {
             margin: 15px auto;
-            max-width: 297mm;
+            max-width: 285mm;
         }
         .ycp-sheet {
-            width: 297mm;
-            height: 210mm;
-            max-height: 210mm;
+            width: 285mm;
+            min-height: 192mm;
             background: #ffffff;
             margin: 0 auto;
-            padding: 4.5mm 6mm;
+            padding: 3.5mm 4mm;
             box-shadow: 0 4px 16px rgba(0,0,0,0.35);
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             overflow: hidden;
-            page-break-after: avoid;
+            page-break-after: auto;
             page-break-inside: avoid;
         }
 
@@ -1663,43 +1667,46 @@ function generateYcpReport(company, db, autoPrint = false) {
         }
         .ycp-grid-table td {
             border: 1px solid #000000;
-            padding: 1px 2px;
-            line-height: 1.05;
+            padding: ${ycpCellPad};
+            line-height: ${ycpLineHeight};
             vertical-align: middle;
-            font-size: 7pt;
+            font-size: ${ycpCellFont};
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }
         .ycp-col-no {
-            width: 24px;
+            width: 2.5%;
             background: #D9D9D9;
             font-weight: bold;
             text-align: center;
-            font-size: 7.5pt;
+            font-size: 7pt;
         }
         .ycp-cell-group {
-            width: 105px;
+            width: 10.5%;
             font-weight: bold;
             text-align: center;
-            font-size: 7.5pt;
+            font-size: ${ycpCellFont};
         }
         .ycp-cell-left {
+            width: 28%;
             text-align: left;
-            font-size: 7pt;
+            font-size: ${ycpCellFont};
             padding-left: 3px !important;
         }
         .ycp-col-resp {
-            width: 90px;
+            width: 8.5%;
             text-align: center;
-            font-size: 6.8pt;
-            line-height: 1.1;
+            font-size: 6.4pt;
+            line-height: 1.08;
         }
         .ycp-col-pg {
-            width: 20px;
+            width: 2.5%;
             text-align: center;
             font-weight: bold;
-            font-size: 7.5pt;
+            font-size: 7pt;
         }
         .ycp-month-col {
-            width: 42px;
+            width: 4%;
         }
         .ycp-plan-cell {
             background: #808080 !important;
@@ -1730,6 +1737,9 @@ function generateYcpReport(company, db, autoPrint = false) {
             border-collapse: collapse;
             border: 1px solid #000000;
             font-family: Arial, sans-serif;
+            flex-shrink: 0;
+            margin-top: auto;
+            page-break-inside: avoid;
         }
         .ycp-sig-header {
             background: #D9D9D9;
@@ -1765,7 +1775,7 @@ function generateYcpReport(company, db, autoPrint = false) {
             color: #333;
         }
         .ycp-sig-space {
-            height: 22px;
+            height: 15px;
         }
         .ycp-sig-line {
             font-size: 7pt;
@@ -1776,7 +1786,9 @@ function generateYcpReport(company, db, autoPrint = false) {
         }
 
         @media print {
-            body {
+            html, body {
+                width: 100% !important;
+                height: auto !important;
                 background: white !important;
                 margin: 0 !important;
                 padding: 0 !important;
@@ -1787,16 +1799,23 @@ function generateYcpReport(company, db, autoPrint = false) {
             .page-wrapper {
                 margin: 0 !important;
                 max-width: 100% !important;
+                width: 100% !important;
             }
             .ycp-sheet {
-                width: 297mm !important;
-                height: 210mm !important;
-                max-height: 210mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: 192mm !important;
+                min-height: 192mm !important;
+                max-height: 192mm !important;
                 margin: 0 !important;
-                padding: 4.5mm 6mm !important;
+                padding: 0 !important;
                 border: none !important;
                 box-shadow: none !important;
-                page-break-after: avoid !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                overflow: hidden !important;
+                page-break-after: auto !important;
                 page-break-inside: avoid !important;
             }
         }
@@ -1847,10 +1866,10 @@ function generateYcpReport(company, db, autoPrint = false) {
             <table class="ycp-grid-table">
                 <thead>
                     <tr>
-                        <th style="width:24px;">NO</th>
-                        <th colspan="2" style="width:385px;">KONU</th>
-                        <th style="width:90px;">Sorumlu</th>
-                        <th style="width:20px;">P/G</th>
+                        <th style="width:2.5%;">NO</th>
+                        <th colspan="2" style="width:38.5%;">KONU</th>
+                        <th style="width:8.5%;">Sorumlu</th>
+                        <th style="width:2.5%;">P/G</th>
                         ${months.map(m => `<th class="ycp-month-col">${m}</th>`).join('')}
                     </tr>
                 </thead>
@@ -1887,9 +1906,14 @@ function generateYcpReport(company, db, autoPrint = false) {
                         <div class="ycp-sig-line">İmza</div>
                     </td>
                     <td class="ycp-sig-box">
+                        ${isEmployerSameAsCompany ? `
+                        <div class="ycp-sig-title">İşveren / İşveren Vekili</div>
+                        <div class="ycp-sig-name">${employerName}</div>
+                        ` : `
                         <div class="ycp-sig-title">${company.name}</div>
                         <div class="ycp-sig-title" style="margin-top:1px;">İşveren / İşveren Vekili</div>
                         <div class="ycp-sig-name">${employerName}</div>
+                        `}
                         <div class="ycp-sig-space"></div>
                         <div class="ycp-sig-line">Kaşe / İmza</div>
                     </td>
@@ -2062,14 +2086,14 @@ function generateYepReport(company, db, autoPrint = false) {
     <style>
         @page {
             size: A4 landscape;
-            margin: 0 !important;
+            margin: 6mm;
         }
         * {
             box-sizing: border-box;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
         }
-        body {
+        html, body {
             margin: 0;
             padding: 0;
             background: #525659;
@@ -2110,15 +2134,14 @@ function generateYepReport(company, db, autoPrint = false) {
 
         .page-wrapper {
             margin: 15px auto;
-            max-width: 297mm;
+            max-width: 285mm;
         }
         .yep-page {
-            width: 297mm;
-            height: 210mm;
-            max-height: 210mm;
+            width: 285mm;
+            min-height: 192mm;
             background: #ffffff;
             margin: 0 auto 20px auto;
-            padding: 5mm 6.5mm;
+            padding: 4mm;
             box-shadow: 0 4px 16px rgba(0,0,0,0.35);
             box-sizing: border-box;
             display: flex;
@@ -2128,8 +2151,10 @@ function generateYepReport(company, db, autoPrint = false) {
             page-break-after: always;
             page-break-inside: avoid;
         }
-        .yep-page:last-child {
-            page-break-after: avoid;
+        .yep-page:last-child,
+        .yep-page:last-of-type {
+            page-break-after: auto;
+            break-after: auto;
         }
 
         /* EXACT EXCEL ANTET TABLE */
@@ -2371,22 +2396,31 @@ function generateYepReport(company, db, autoPrint = false) {
         }
 
         @media print {
-            body { background: white !important; margin: 0 !important; padding: 0 !important; }
+            html, body { width: 100% !important; height: auto !important; background: white !important; margin: 0 !important; padding: 0 !important; }
             .no-print-bar { display: none !important; }
-            .page-wrapper { margin: 0 !important; max-width: 100% !important; }
+            .page-wrapper { margin: 0 !important; max-width: 100% !important; width: 100% !important; }
             .yep-page {
-                width: 297mm !important;
-                height: 210mm !important;
-                max-height: 210mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: 192mm !important;
+                min-height: 192mm !important;
+                max-height: 192mm !important;
                 margin: 0 !important;
-                padding: 5mm 6.5mm !important;
+                padding: 0 !important;
                 border: none !important;
                 box-shadow: none !important;
+                overflow: hidden !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
                 page-break-after: always !important;
+                break-after: page !important;
                 page-break-inside: avoid !important;
             }
-            .yep-page:last-child {
-                page-break-after: avoid !important;
+            .yep-page:last-child,
+            .yep-page:last-of-type {
+                page-break-after: auto !important;
+                break-after: auto !important;
             }
         }
     </style>

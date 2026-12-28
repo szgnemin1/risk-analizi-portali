@@ -188,7 +188,7 @@ function formatYdrCheckRow(cfg, opts) {
             no: opts.no,
             key: opts.key,
             title: opts.title,
-            date: 'Planlanacak',
+            date: '-',
             person: opts.defaultPersonPending || 'İşveren / Yetkili Firma',
             repeat: opts.repeat || 'Yılda 1 kez',
             method: opts.method || '-',
@@ -496,15 +496,21 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
 
     const compact = rows.length > 10;
     const superCompact = rows.length > 14;
-    const bodyFontPt = superCompact ? '6.4pt' : (compact ? '7.4pt' : '8pt');
-    const bodyPad = superCompact ? '2px 3px' : (compact ? '4.5px 5px' : '6.5px 5px');
-    const minRowH = superCompact ? 'auto' : (compact ? '26px' : '36px');
+    const bodyFontPt = superCompact ? '6.2pt' : (compact ? '7.1pt' : '7.7pt');
+    const bodyPad = superCompact ? '2px 3px' : (compact ? '3.5px 4px' : '5px 5px');
+    const minRowH = superCompact ? 'auto' : (compact ? '22px' : '30px');
+
+    const normalizeYdrDate = (raw) => {
+        const val = String(raw == null ? '' : raw).trim();
+        if (!val || val.toLocaleLowerCase('tr-TR') === 'planlanacak') return '-';
+        return val;
+    };
 
     const rowsHtml = rows.map((r, idx) => `
         <tr>
             <td class="c-no">${esc(r.no || idx + 1)}</td>
             <td class="c-work">${esc(r.title)}</td>
-            <td class="c-date">${esc(r.date)}</td>
+            <td class="c-date">${esc(normalizeYdrDate(r.date))}</td>
             <td class="c-person">${esc(r.person)}</td>
             <td class="c-repeat">${esc(r.repeat)}</td>
             <td class="c-method">${esc(r.method)}</td>
@@ -527,14 +533,14 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
 <style>
     @page {
         size: A4 landscape;
-        margin: 0 !important;
+        margin: 6mm;
     }
     * {
         box-sizing: border-box;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
     }
-    body {
+    html, body {
         margin: 0;
         padding: 0;
         background: #525659;
@@ -574,25 +580,25 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
 
     .page-wrapper {
         margin: 14px auto;
-        max-width: 297mm;
+        max-width: 285mm;
     }
     .ydr-sheet {
-        width: 297mm;
-        height: 210mm;
-        max-height: 210mm;
+        width: 285mm;
+        min-height: 192mm;
         background: #ffffff;
         margin: 0 auto;
-        padding: 6mm 8mm;
+        padding: 4mm;
         box-shadow: 0 4px 16px rgba(0,0,0,0.35);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         overflow: hidden;
-        page-break-after: avoid;
+        page-break-after: auto;
         page-break-inside: avoid;
     }
     .ydr-top {
         width: 100%;
+        flex-shrink: 0;
     }
     /* Row 1: Title Box (Excel A1:N1) */
     .ydr-title-box {
@@ -649,7 +655,8 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
     /* Rows 10-18: Main Evaluation Table (Excel A10:N18) */
     .ydr-main-wrap {
         flex: 1 1 auto;
-        margin-top: 6px;
+        min-height: 0;
+        margin-top: 4px;
         overflow: hidden;
     }
     .ydr-main-table {
@@ -692,7 +699,8 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
     /* Rows 19-23: Date Strip (F19:I19) + Signature Block (A20:N23) */
     .ydr-footer {
         width: 100%;
-        margin-top: 4px;
+        flex-shrink: 0;
+        margin-top: auto;
         page-break-inside: avoid;
     }
     .ydr-date-table {
@@ -733,8 +741,8 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
         border: 1px solid #000000;
         text-align: center;
         vertical-align: top;
-        padding: 5px 8px 6px 8px;
-        height: 70px;
+        padding: 4px 6px;
+        height: 58px;
         background: #ffffff;
         color: #000000;
     }
@@ -755,7 +763,7 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
         margin-top: 1px;
     }
     .ydr-sign-space {
-        height: 22px;
+        height: 16px;
     }
     .ydr-sign-line {
         font-size: 7pt;
@@ -767,7 +775,9 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
     }
 
     @media print {
-        body {
+        html, body {
+            width: 100% !important;
+            height: auto !important;
             background: #ffffff !important;
             margin: 0 !important;
             padding: 0 !important;
@@ -778,16 +788,23 @@ function generateYdrReport(company, dbConn, autoPrint = false) {
         .page-wrapper {
             margin: 0 !important;
             max-width: 100% !important;
+            width: 100% !important;
         }
         .ydr-sheet {
-            width: 297mm !important;
-            height: 210mm !important;
-            max-height: 210mm !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: 192mm !important;
+            min-height: 192mm !important;
+            max-height: 192mm !important;
             margin: 0 !important;
-            padding: 6mm 8mm !important;
+            padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
-            page-break-after: avoid !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            overflow: hidden !important;
+            page-break-after: auto !important;
             page-break-inside: avoid !important;
         }
     }
@@ -1708,55 +1725,56 @@ function generateYepReport(rec, autoPrint = false) {
 <meta charset="UTF-8">
 <title>${workYear} Yılı İSG Yıllık Eğitim Planı — ${esc(rec.company_name)}</title>
 <style>
-  @page { size: A4 landscape; margin: 7mm; }
+  @page { size: A4 landscape; margin: 6mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  html, body { font-family: Arial, Helvetica, sans-serif; font-size: 7.4pt; color: #000; margin: 0; padding: 0; background: #e2e8f0; }
-  .yep-toolbar { width: 283mm; margin: 10px auto 8px; display: flex; justify-content: space-between; align-items: center; background: #eff6ff; border: 1px solid #93c5fd; padding: 6px 12px; border-radius: 6px; }
-  .yep-page { width: 283mm; min-height: 196mm; margin: 0 auto 12px; padding: 5mm; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,0.12); display: flex; flex-direction: column; }
-  .yep-header { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
-  .yep-header td, .yep-header th { border: 1px solid #000; padding: 2.5px 5px; color: #000; }
-  .yep-title { background: #dbeafe; font-size: 12pt; font-weight: 900; text-align: center; letter-spacing: 0.4px; }
-  .yep-title-sm { font-size: 10.5pt; }
-  .yep-meta { font-size: 7.2pt; background: #f8fafc; }
-  .yep-table { width: 100%; border-collapse: collapse; margin-bottom: 5px; table-layout: fixed; }
-  .yep-table th, .yep-table td { border: 1px solid #000; padding: 2px 3.5px; vertical-align: middle; line-height: 1.18; color: #000; word-wrap: break-word; overflow-wrap: break-word; }
-  .yep-table thead th { background: #dbeafe; font-size: 7pt; font-weight: 700; text-align: center; color: #000; }
+  html, body { font-family: Arial, Helvetica, sans-serif; font-size: 7.2pt; color: #000; margin: 0; padding: 0; background: #e2e8f0; }
+  .yep-toolbar { width: 285mm; margin: 10px auto 8px; display: flex; justify-content: space-between; align-items: center; background: #eff6ff; border: 1px solid #93c5fd; padding: 6px 12px; border-radius: 6px; }
+  .yep-page { width: 285mm; min-height: 192mm; margin: 0 auto 12px; padding: 4mm; background: #fff; box-shadow: 0 2px 10px rgba(15,23,42,0.12); display: flex; flex-direction: column; overflow: hidden; }
+  .yep-header { width: 100%; border-collapse: collapse; margin-bottom: 3.5px; flex-shrink: 0; }
+  .yep-header td, .yep-header th { border: 1px solid #000; padding: 2px 4.5px; color: #000; }
+  .yep-title { background: #dbeafe; font-size: 11.5pt; font-weight: 900; text-align: center; letter-spacing: 0.4px; }
+  .yep-title-sm { font-size: 10pt; }
+  .yep-meta { font-size: 7pt; background: #f8fafc; }
+  .yep-table { width: 100%; border-collapse: collapse; margin-bottom: 3.5px; table-layout: fixed; }
+  .yep-table th, .yep-table td { border: 1px solid #000; padding: 1.5px 3px; vertical-align: middle; line-height: 1.14; color: #000; word-wrap: break-word; overflow-wrap: break-word; }
+  .yep-table thead th { background: #dbeafe; font-size: 6.8pt; font-weight: 700; text-align: center; color: #000; }
   .yep-table tr { page-break-inside: avoid; break-inside: avoid; }
-  .sec-row td { background: #eff6ff; font-weight: 700; font-size: 7.2pt; color: #000; padding: 2.5px 4px; }
+  .sec-row td { background: #eff6ff; font-weight: 700; font-size: 7pt; color: #000; padding: 2px 3.5px; }
   .c { text-align: center; }
   .y-ct { background: #fffdf5; }
   .y-t { background: #fffbeb; }
   .y-at { background: #f8fafc; }
   .hl { background: #fef08a !important; font-weight: 700; }
-  .yep-month-th { background: #eff6ff; font-size: 6.6pt; padding: 2.5px 2px; width: 8.333%; font-weight: 700; }
-  .yep-month-cell { height: 22px; font-weight: 700; font-size: 7.5pt; text-align: center; }
+  .yep-month-th { background: #eff6ff; font-size: 6.5pt; padding: 2px 2px; width: 8.333%; font-weight: 700; }
+  .yep-month-cell { height: 20px; font-weight: 700; font-size: 7.4pt; text-align: center; }
   .yep-month-active { background: #dcfce7 !important; color: #14532d !important; font-weight: 900; }
-  .sync-note { font-size: 6.8pt; color: #000; margin-top: 2px; padding: 2px 0; }
-  .sign-table { width: 100%; border-collapse: collapse; margin-top: auto; page-break-inside: avoid; break-inside: avoid; }
-  .sign-table th { border: 1px solid #000; background: #eff6ff; font-size: 7.3pt; padding: 3px; width: 33.333%; color: #000; }
-  .sign-table td { border: 1px solid #000; height: 48px; text-align: center; vertical-align: bottom; padding: 4px; color: #000; }
-  .sign-name { font-size: 7.8pt; font-weight: 700; color: #000; }
-  .sign-cert { font-size: 6.6pt; color: #000; }
+  .sync-note { font-size: 6.6pt; color: #000; margin-top: 2px; padding: 1px 0; flex-shrink: 0; }
+  .sign-table { width: 100%; border-collapse: collapse; margin-top: auto; flex-shrink: 0; page-break-inside: avoid; break-inside: avoid; }
+  .sign-table th { border: 1px solid #000; background: #eff6ff; font-size: 7.2pt; padding: 2.5px; width: 33.333%; color: #000; }
+  .sign-table td { border: 1px solid #000; height: 42px; text-align: center; vertical-align: bottom; padding: 3px 4px; color: #000; }
+  .sign-name { font-size: 7.6pt; font-weight: 700; color: #000; }
+  .sign-cert { font-size: 6.5pt; color: #000; }
   @media print {
-    html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+    html, body { width: 100% !important; height: auto !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
     .no-print { display: none !important; }
     .yep-page {
       width: 100% !important;
-      height: 196mm !important;
-      min-height: 196mm !important;
-      max-height: 196mm !important;
+      max-width: 100% !important;
+      height: 192mm !important;
+      min-height: 192mm !important;
+      max-height: 192mm !important;
       margin: 0 !important;
       padding: 0 !important;
       box-shadow: none !important;
       overflow: hidden !important;
       display: flex !important;
       flex-direction: column !important;
-      page-break-after: always;
-      break-after: page;
+      page-break-after: always !important;
+      break-after: page !important;
     }
     .yep-page:last-of-type {
-      page-break-after: auto;
-      break-after: auto;
+      page-break-after: auto !important;
+      break-after: auto !important;
     }
   }
 </style>
