@@ -45,6 +45,8 @@ function getYdrHazardPeriods(hazardClass) {
     if (isAz) {
         return {
             hazard_label: 'Az Tehlikeli',
+            rd_years: 6,
+            adep_years: 6,
             rd_freq: '6 Yılda bir',
             adep_freq: '6 Yılda bir',
             muayene_freq: '5 Yılda bir',
@@ -55,6 +57,8 @@ function getYdrHazardPeriods(hazardClass) {
     if (isCok) {
         return {
             hazard_label: 'Çok Tehlikeli',
+            rd_years: 2,
+            adep_years: 2,
             rd_freq: '2 Yılda bir',
             adep_freq: '2 Yılda bir',
             muayene_freq: 'Yılda bir',
@@ -64,11 +68,100 @@ function getYdrHazardPeriods(hazardClass) {
     }
     return {
         hazard_label: 'Tehlikeli',
+        rd_years: 4,
+        adep_years: 4,
         rd_freq: '4 Yılda bir',
         adep_freq: '4 Yılda bir',
         muayene_freq: '3 Yılda bir',
         egitim_freq: '2 Yılda bir',
         egitim_hours: 12
+    };
+}
+
+function parseTurkishOrIsoDate(dateStr) {
+    const raw = String(dateStr || '').trim();
+    if (!raw) return null;
+    let day, month, year;
+    if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(raw)) {
+        const parts = raw.split('.');
+        day = parseInt(parts[0], 10);
+        month = parseInt(parts[1], 10);
+        year = parseInt(parts[2], 10);
+    } else if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(raw)) {
+        const parts = raw.split('-');
+        year = parseInt(parts[0], 10);
+        month = parseInt(parts[1], 10);
+        day = parseInt(parts[2], 10);
+    } else {
+        return null;
+    }
+    if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const d = new Date(Date.UTC(year, month - 1, day));
+    if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
+    return { day, month, year, utcMs: d.getTime(), dateStr: `${String(day).padStart(2, '0')}.${String(month).padStart(2, '0')}.${year}` };
+}
+
+function evaluateDocValidity(docCfg, hazardClass, workYear) {
+    const periods = getYdrHazardPeriods(hazardClass);
+    const periodYears = periods.rd_years; // RD ve ADEP aynı tehlike sınıfı süresine tabidir (2 / 4 / 6 yıl)
+    const wkYear = parseInt(workYear, 10) || (new Date().getFullYear() + 1);
+
+    if (!docCfg || docCfg.status === 'yapilmadi' || !String(docCfg.date || '').trim()) {
+        return {
+            state: 'missing',
+            label: 'Yapılmadı / Tarih Eksik',
+            periodYears,
+            dateStr: '',
+            validUntilDateStr: '',
+            validUntilYear: null,
+            validUntilMonth: null
+        };
+    }
+
+    const parsed = parseTurkishOrIsoDate(docCfg.date);
+    if (!parsed) {
+        return {
+            state: 'missing',
+            label: 'Geçersiz Tarih Formatı',
+            periodYears,
+            dateStr: String(docCfg.date || '').trim(),
+            validUntilDateStr: '',
+            validUntilYear: null,
+            validUntilMonth: null
+        };
+    }
+
+    const validUntilYear = parsed.year + periodYears;
+    const validUntilMonth = parsed.month;
+    const validUntilDay = parsed.day;
+    const validDate = new Date(Date.UTC(validUntilYear, validUntilMonth - 1, validUntilDay));
+    // 29 Şubat gibi artık gün kaymaları için düzelt
+    const vd = validDate.getUTCDate();
+    const vm = validDate.getUTCMonth() + 1;
+    const vy = validDate.getUTCFullYear();
+    const validUntilDateStr = `${String(vd).padStart(2, '0')}.${String(vm).padStart(2, '0')}.${vy}`;
+
+    const now = new Date();
+    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+
+    let state = 'valid';
+    let label = `Geçerli (Son: ${validUntilDateStr})`;
+    if (validDate.getTime() < todayUtcMs) {
+        state = 'expired';
+        label = `Süresi Dolmuş (Son: ${validUntilDateStr})`;
+    } else if (vy <= wkYear) {
+        state = 'renew_in_work_year';
+        label = `${wkYear} Yılında Yenilenmeli (Son: ${validUntilDateStr})`;
+    }
+
+    return {
+        state,
+        label,
+        periodYears,
+        dateStr: parsed.dateStr,
+        validUntilDateStr,
+        validUntilYear: vy,
+        validUntilMonth: vm
     };
 }
 
@@ -187,16 +280,48 @@ function getCompanyYdrData(company) {
     const iguLabel = meta.igu_name ? `İGU (${meta.igu_name})` : 'İş Güvenliği Uzmanı';
     const ihLabel = meta.ih_name ? `İH (${meta.ih_name})` : 'İşyeri Hekimi';
 
+    const rdCfg = checks.risk_degerlendirmesi;
+    const adepCfg = checks.adep;
+    const rdVal = rdCfg ? evaluateDocValidity(rdCfg, company.hazard_class, meta.work_year) : null;
+    const adepVal = adepCfg ? evaluateDocValidity(adepCfg, company.hazard_class, meta.work_year) : null;
+
+    const rdRowDate = rdCfg
+        ? (rdCfg.status === 'yapilmadi' ? 'Yapılmadı' : (rdVal && rdVal.dateStr ? rdVal.dateStr : (company.rd_realization_date || '-')))
+        : (company.rd_realization_date || '-');
+    const rdRowMethod = (rdCfg && rdCfg.method) ? String(rdCfg.method).trim() : '5*5 L Matris';
+    const rdRowResult = rdCfg
+        ? (rdVal.state === 'missing'
+            ? 'Risk değerlendirmesi henüz yapılmamıştır / planlanacaktır.'
+            : rdVal.state === 'expired'
+                ? `Risk değerlendirmesinin geçerlilik süresi dolmuştur (Son: ${rdVal.validUntilDateStr}). Acilen yenilenmelidir.`
+                : rdVal.state === 'renew_in_work_year'
+                    ? `Risk değerlendirmesi mevcuttur (Son Geçerlilik: ${rdVal.validUntilDateStr}). ${meta.work_year} yılında yenilenmelidir.`
+                    : `Risk değerlendirmesi yapılmış ve geçerlidir (Son Geçerlilik: ${rdVal.validUntilDateStr}).`)
+        : 'Risk değerlendirmesi yapılmış ve mevcut durum kayıt altına alınmıştır.';
+
+    const adepRowDate = adepCfg
+        ? (adepCfg.status === 'yapilmadi' ? 'Yapılmadı' : (adepVal && adepVal.dateStr ? adepVal.dateStr : (company.adep_date || '-')))
+        : (company.adep_date || company.rd_realization_date || '-');
+    const adepRowResult = adepCfg
+        ? (adepVal.state === 'missing'
+            ? 'Acil durum eylem planı henüz hazırlanmamıştır / planlanacaktır.'
+            : adepVal.state === 'expired'
+                ? `Acil durum eylem planının geçerlilik süresi dolmuştur (Son: ${adepVal.validUntilDateStr}). Acilen yenilenmelidir.`
+                : adepVal.state === 'renew_in_work_year'
+                    ? `Acil durum planı mevcuttur (Son Geçerlilik: ${adepVal.validUntilDateStr}). ${meta.work_year} yılında yenilenmelidir.`
+                    : `Acil durum planı hazırlanmış ve geçerlidir (Son Geçerlilik: ${adepVal.validUntilDateStr}).`)
+        : 'Acil durum planı hazırlanmış, ekipler oluşturulmuştur.';
+
     const computedRows = [
         {
             no: 1,
             key: 'risk_degerlendirmesi',
             title: 'Risk Değerlendirmesi',
-            date: company.rd_realization_date || '-',
+            date: rdRowDate,
             person: `${iguLabel} / RD Ekibi`,
             repeat: periods.rd_freq,
-            method: '5*5 L Matris',
-            result: 'Risk değerlendirmesi yapılmış ve mevcut durum kayıt altına alınmıştır.'
+            method: rdRowMethod,
+            result: rdRowResult
         },
         {
             no: 2,
@@ -212,11 +337,11 @@ function getCompanyYdrData(company) {
             no: 3,
             key: 'adep',
             title: 'Acil Durum Eylem Planı',
-            date: company.adep_date || company.rd_realization_date || '-',
+            date: adepRowDate,
             person: iguLabel,
             repeat: periods.adep_freq,
             method: 'Planlama ve Ekip Ataması',
-            result: 'Acil durum planı hazırlanmış, ekipler oluşturulmuştur.'
+            result: adepRowResult
         },
         formatYdrCheckRow(checks.ortam_olcumu, {
             no: 4,
@@ -974,6 +1099,12 @@ function annualRecordToCompanyAdapter(rec) {
         rows: ydrRows
     });
 
+    const rdCfg = checks && checks.risk_degerlendirmesi ? checks.risk_degerlendirmesi : null;
+    const adepCfg = checks && checks.adep ? checks.adep : null;
+    const realRdDate = rdCfg && rdCfg.date ? String(rdCfg.date).trim() : '';
+    const realAdepDate = adepCfg && adepCfg.date ? String(adepCfg.date).trim() : '';
+    const realRevNo = (rdCfg && rdCfg.rev_no ? String(rdCfg.rev_no).trim() : '') || (adepCfg && adepCfg.rev_no ? String(adepCfg.rev_no).trim() : '') || '00';
+
     return {
         id: rec.id,
         name: rec.company_name,
@@ -992,14 +1123,14 @@ function annualRecordToCompanyAdapter(rec) {
         employee_count_total: parseInt(rec.emp_total, 10) || 0,
         ycp_prep_date: recYcpPrepDate,
         contract_date: recYcpPrepDate,
-        rd_realization_date: recEvalPrepDate,
-        adep_date: rec.eval_prep_date || '',
+        rd_realization_date: realRdDate || recEvalPrepDate,
+        adep_date: realAdepDate || '',
         specialist_name: rec.igu_name || '',
         specialist_cert_no: rec.igu_cert_no || '',
         doctor_name: rec.ih_name || '',
         doctor_cert_no: rec.ih_cert_no || '',
         employer_name: rec.employer_rep || rec.company_name || '',
-        revision_no: '00',
+        revision_no: realRevNo,
         ydr_custom_data: ydrCustom,
         ycp_custom_data: rec.ycp_rows_json || null
     };
@@ -1011,26 +1142,162 @@ function buildStandaloneYcpFromChecks(rec, checks) {
     const basePlan = getCompanyYcpPlanData({ ...adapter, ycp_custom_data: null });
     const publishMonth = basePlan.publish_month || 1;
     const empCount = parseInt(rec.emp_total, 10) || 0;
+    const periods = getYdrHazardPeriods(rec.hazard_class);
+    const wkYear = parseInt(rec.work_year, 10) || (new Date().getFullYear() + 1);
+    const ongoingMonths = Array.from({ length: 12 - publishMonth + 1 }, (_, i) => publishMonth + i);
     let acts = [...(basePlan.activities || [])];
 
     if (empCount < 50) {
         acts = acts.filter(a => !(String(a.group || '').toLowerCase().includes('kurul')));
     }
-    const ycNeeded = checks && checks.yuksekte_calisma && checks.yuksekte_calisma.needed === 'gerekli';
+
+    const extractMonth = (dateVal) => {
+        const parsed = parseTurkishOrIsoDate(dateVal);
+        return parsed ? parsed.month : null;
+    };
+
+    const ensureSpecialRow = (matchText, factory, cfg, defaultPendingMonth) => {
+        const idx = acts.findIndex(a => String(a.desc || '').toLowerCase().includes(matchText));
+        if (cfg && cfg.needed === 'gerek_yok') {
+            if (idx !== -1) acts.splice(idx, 1);
+            return;
+        }
+        let row = idx !== -1 ? acts[idx] : factory();
+        if (idx === -1) acts.push(row);
+
+        if (cfg) {
+            if (cfg.status === 'yapildi') {
+                const mNum = extractMonth(cfg.date);
+                if (mNum) {
+                    row.months = [mNum];
+                    row.g_months = [mNum];
+                } else {
+                    row.months = [defaultPendingMonth];
+                    row.g_months = [];
+                }
+            } else {
+                row.months = [defaultPendingMonth];
+                row.g_months = [];
+            }
+        }
+    };
+
+    // Eksik yasal satır 1: Çalışan Temel İSG Eğitimleri
+    const temelEgitimMatch = 'temel isg eğitimlerinin';
+    if (!acts.some(a => String(a.desc || '').toLowerCase().includes(temelEgitimMatch))) {
+        const egitimPlanIdx = acts.findIndex(a => String(a.desc || '').toLowerCase().includes('yıllık eğitim planının'));
+        const newEgitimRow = {
+            no: 0,
+            group: 'Eğitim',
+            desc: `Çalışanlara Temel İSG Eğitimlerinin verilmesi (${periods.egitim_hours} Saat — ${periods.egitim_freq}).`,
+            resp: 'İGU / İşyeri Hekimi',
+            months: [...ongoingMonths],
+            g_months: []
+        };
+        if (egitimPlanIdx !== -1) acts.splice(egitimPlanIdx + 1, 0, newEgitimRow);
+        else acts.push(newEgitimRow);
+    }
+
+    // Eksik yasal satır 2: Acil Durum Tahliye ve Yangın Tatbikatı
+    ensureSpecialRow(
+        'yangın tatbikatı',
+        () => ({
+            no: 0,
+            group: 'Acil Durum',
+            desc: 'Acil Durum Tahliye ve Yangın Tatbikatının yapılması ve raporlanması.',
+            resp: 'İşveren / İGU / Acil Durum Ekipleri',
+            months: [Math.max(publishMonth, 6)],
+            g_months: []
+        }),
+        checks && checks.tatbikat ? checks.tatbikat : null,
+        Math.max(publishMonth, 6)
+    );
+
+    // Eksik yasal satır 3: Sertifikalı İlkyardımcı Eğitimi
+    ensureSpecialRow(
+        'ilkyardımcı eğitimi',
+        () => ({
+            no: 0,
+            group: 'Eğitim',
+            desc: 'Sertifikalı İlkyardımcı Eğitimi ve 3 yıllık güncelleme eğitimlerinin takibi.',
+            resp: 'İşveren / Yetkili Eğitim Merkezi',
+            months: [publishMonth],
+            g_months: []
+        }),
+        checks && checks.ilkyardim ? checks.ilkyardim : null,
+        publishMonth
+    );
+
+    // Yüksekte Çalışma Eğitimi
+    const ycCfg = checks && checks.yuksekte_calisma;
     const ycIdx = acts.findIndex(a => String(a.desc || '').toLowerCase().includes('yüksekte çalışma'));
-    if (ycNeeded && ycIdx === -1) {
-        acts.push({
-            no: acts.length + 1,
+    if (ycCfg && ycCfg.needed === 'gerekli') {
+        const ycRow = ycIdx !== -1 ? acts[ycIdx] : {
+            no: 0,
             group: 'Eğitim',
             desc: 'Yüksekte Çalışma Eğitimi ve KKD/Ekipman Kontrollerinin yapılması.',
             resp: 'İş Güvenliği Uzmanı',
             months: [publishMonth],
             g_months: []
-        });
-    } else if (!ycNeeded && ycIdx !== -1) {
+        };
+        if (ycCfg.status === 'yapildi') {
+            const mNum = extractMonth(ycCfg.date);
+            if (mNum) {
+                ycRow.months = [mNum];
+                ycRow.g_months = [mNum];
+            } else {
+                ycRow.months = [publishMonth];
+                ycRow.g_months = [];
+            }
+        } else {
+            ycRow.months = [publishMonth];
+            ycRow.g_months = [];
+        }
+        if (ycIdx === -1) acts.push(ycRow);
+    } else if (ycIdx !== -1) {
         acts.splice(ycIdx, 1);
     }
 
+    // RD & ADEP geçerlilik bazlı akıllı planlama
+    const rdCfg = checks && checks.risk_degerlendirmesi;
+    if (rdCfg) {
+        const rdVal = evaluateDocValidity(rdCfg, rec.hazard_class, wkYear);
+        const rdPrepRow = acts.find(a =>
+            String(a.group || '').toLowerCase().includes('risk') &&
+            String(a.desc || '').toLowerCase().includes('hazırlanması')
+        );
+        if (rdPrepRow) {
+            if (rdVal.state === 'missing' || rdVal.state === 'expired') {
+                rdPrepRow.months = [publishMonth];
+            } else if (rdVal.state === 'renew_in_work_year') {
+                rdPrepRow.months = [rdVal.validUntilMonth || publishMonth];
+            } else {
+                rdPrepRow.months = [];
+            }
+            rdPrepRow.g_months = [];
+        }
+    }
+
+    const adepCfg = checks && checks.adep;
+    if (adepCfg) {
+        const adepVal = evaluateDocValidity(adepCfg, rec.hazard_class, wkYear);
+        const adepPrepRow = acts.find(a =>
+            String(a.group || '').toLowerCase().includes('acil durum') &&
+            String(a.desc || '').toLowerCase().includes('plan hazırlanması')
+        );
+        if (adepPrepRow) {
+            if (adepVal.state === 'missing' || adepVal.state === 'expired') {
+                adepPrepRow.months = [publishMonth];
+            } else if (adepVal.state === 'renew_in_work_year') {
+                adepPrepRow.months = [adepVal.validUntilMonth || publishMonth];
+            } else {
+                adepPrepRow.months = [];
+            }
+            adepPrepRow.g_months = [];
+        }
+    }
+
+    // Mevcut 4 periyodik kontrol satırı senkronu
     const syncMap = [
         { key: 'ortam_olcumu', match: 'hijyeni ortam ölçümleri' },
         { key: 'is_ekipmanlari', match: 'iş ekipmanları' },
@@ -1045,16 +1312,17 @@ function buildStandaloneYcpFromChecks(rec, checks) {
         if (cfg.needed === 'gerek_yok') {
             row.months = [];
             row.g_months = [];
-        } else if (cfg.status === 'yapildi' && cfg.date) {
-            let mNum = null;
-            if (cfg.date.includes('.')) mNum = parseInt(cfg.date.split('.')[1], 10);
-            else if (cfg.date.includes('-')) mNum = parseInt(cfg.date.split('-')[1], 10);
-            if (mNum >= 1 && mNum <= 12) {
+        } else if (cfg.status === 'yapildi') {
+            const mNum = extractMonth(cfg.date);
+            if (mNum) {
                 if (!row.months.includes(mNum)) row.months.push(mNum);
                 if (!row.g_months.includes(mNum)) row.g_months.push(mNum);
                 row.months.sort((a, b) => a - b);
                 row.g_months.sort((a, b) => a - b);
             }
+        } else {
+            if (row.months.length === 0) row.months = [publishMonth];
+            row.g_months = [];
         }
     }
     return acts.map((a, idx) => ({ ...a, no: idx + 1 }));

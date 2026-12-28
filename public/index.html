@@ -2600,7 +2600,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Tehlike Sınıfı</label>
-                                    <select id="annHazardClass" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold">
+                                    <select id="annHazardClass" onchange="updateAnnualDocValidityBadges()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold">
                                         <option value="Az Tehlikeli">Az Tehlikeli (6 / 6 / 5 / 3 Yıl)</option>
                                         <option value="Tehlikeli">Tehlikeli (4 / 4 / 3 / 2 Yıl)</option>
                                         <option value="Çok Tehlikeli" selected>Çok Tehlikeli (2 / 2 / 1 / 1 Yıl)</option>
@@ -2635,17 +2635,99 @@
                             </div>
                         </div>
 
-                        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between space-y-3">
-                            <div>
-                                <div class="border-b border-slate-100 pb-2 mb-3">
-                                    <h4 class="text-xs font-black text-slate-800 uppercase tracking-wide flex items-center gap-2">
-                                        <i class="fa-solid fa-list-check text-amber-600"></i><span>1B. Saha Durumunu Seç (7 Basit Soru)</span>
-                                    </h4>
-                                    <p class="text-[11px] text-slate-500 mt-0.5">Her madde için Gerekli/Gerek Yok ve Yapıldı/Yapılmadı seçin; YÇP ve YDR tabloları otomatik dolacaktır.</p>
+                        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between space-y-4">
+                            <div class="space-y-4">
+                                <!-- 1B: RİSK ANALİZİ & ADEP GEÇERLİLİK BİLGİLERİ -->
+                                <div>
+                                    <div class="border-b border-slate-100 pb-2 mb-2.5">
+                                        <h4 class="text-xs font-black text-slate-800 uppercase tracking-wide flex items-center gap-2">
+                                            <i class="fa-solid fa-shield-halved text-blue-600"></i><span>1B. Risk Analizi &amp; Acil Durum (ADEP) Geçerlilik Bilgileri</span>
+                                        </h4>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">Tarih girildiğinde seçili tehlike sınıfına göre (Az: 6 Yıl, Tehlikeli: 4 Yıl, Çok Tehlikeli: 2 Yıl) geçerlilik otomatik hesaplanır ve YDR/YÇP'ye işlenir.</p>
+                                    </div>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                                        <!-- RD Kartı -->
+                                        <div class="p-3 rounded-xl bg-blue-50/60 border border-blue-200 space-y-2">
+                                            <div class="text-[11px] font-black text-blue-950 flex items-center gap-1.5">
+                                                <i class="fa-solid fa-magnifying-glass-chart text-blue-600"></i><span>Risk Değerlendirmesi (RD)</span>
+                                            </div>
+                                            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                                                <div>
+                                                    <label class="block text-[9px] font-bold text-slate-500 mb-0.5">Durum</label>
+                                                    <select id="annRdStatus" onchange="updateAnnualDocValidityBadges()" class="w-full px-2 py-1 bg-white border border-blue-200 rounded font-semibold">
+                                                        <option value="yapildi">Yapıldı</option>
+                                                        <option value="yapilmadi">Yapılmadı</option>
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[9px] font-bold text-slate-500 mb-0.5">RD Tarihi</label>
+                                                    <input type="text" id="annRdDate" oninput="updateAnnualDocValidityBadges()" placeholder="GG.AA.YYYY" class="w-full px-2 py-1 bg-white border border-blue-200 rounded font-mono" />
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[9px] font-bold text-slate-500 mb-0.5">Değerlendirme Metodu</label>
+                                                    <select id="annRdMethod" class="w-full px-2 py-1 bg-white border border-blue-200 rounded font-semibold">
+                                                        <option value="5*5 L Matris">5*5 L Matris</option>
+                                                        <option value="Fine-Kinney">Fine-Kinney</option>
+                                                        <option value="X Tipi Matris">X Tipi Matris</option>
+                                                        <option value="FMEA">FMEA</option>
+                                                        <option value="HAZOP">HAZOP</option>
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[9px] font-bold text-slate-500 mb-0.5">Revizyon No</label>
+                                                    <input type="text" id="annRdRevNo" value="00" placeholder="00" class="w-full px-2 py-1 bg-white border border-blue-200 rounded font-mono text-center" />
+                                                </div>
+                                            </div>
+                                            <div id="annRdValidityBadge" class="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border bg-slate-100 border-slate-200 text-slate-600">
+                                                Tarih girildiğinde geçerlilik durumu burada görünür.
+                                            </div>
+                                        </div>
+
+                                        <!-- ADEP Kartı -->
+                                        <div class="p-3 rounded-xl bg-rose-50/50 border border-rose-200 space-y-2">
+                                            <div class="text-[11px] font-black text-rose-950 flex items-center gap-1.5">
+                                                <i class="fa-solid fa-fire-extinguisher text-rose-600"></i><span>Acil Durum Eylem Planı (ADEP)</span>
+                                            </div>
+                                            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                                                <div>
+                                                    <label class="block text-[9px] font-bold text-slate-500 mb-0.5">Durum</label>
+                                                    <select id="annAdepStatus" onchange="updateAnnualDocValidityBadges()" class="w-full px-2 py-1 bg-white border border-rose-200 rounded font-semibold">
+                                                        <option value="yapildi">Yapıldı</option>
+                                                        <option value="yapilmadi">Yapılmadı</option>
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[9px] font-bold text-slate-500 mb-0.5">ADEP Tarihi</label>
+                                                    <input type="text" id="annAdepDate" oninput="updateAnnualDocValidityBadges()" placeholder="GG.AA.YYYY" class="w-full px-2 py-1 bg-white border border-rose-200 rounded font-mono" />
+                                                </div>
+                                                <div class="col-span-2">
+                                                    <label class="block text-[9px] font-bold text-slate-500 mb-0.5">Revizyon No</label>
+                                                    <input type="text" id="annAdepRevNo" value="00" placeholder="00" class="w-full px-2 py-1 bg-white border border-rose-200 rounded font-mono text-center" />
+                                                </div>
+                                            </div>
+                                            <div id="annAdepValidityBadge" class="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border bg-slate-100 border-slate-200 text-slate-600">
+                                                Tarih girildiğinde geçerlilik durumu burada görünür.
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div id="annChecksContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+
+                                <!-- 1C: SAHA DURUMU (7 SORU) -->
+                                <div>
+                                    <div class="border-b border-slate-100 pb-2 mb-2.5">
+                                        <h4 class="text-xs font-black text-slate-800 uppercase tracking-wide flex items-center gap-2">
+                                            <i class="fa-solid fa-list-check text-amber-600"></i><span>1C. Saha Durumunu Seç (7 Soru)</span>
+                                        </h4>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">Her madde için Gerekli/Gerek Yok ve Yapıldı/Yapılmadı seçin; YÇP (Tatbikat, İlkyardım, Eğitim dahil) ve YDR otomatik dolacaktır.</p>
+                                    </div>
+                                    <div id="annChecksContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+                                </div>
                             </div>
-                            <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                            <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                                <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
+                                    <input type="checkbox" id="annSyncTablesOnSave" checked class="rounded border-slate-300 text-amber-600">
+                                    <span>Kaydederken YÇP ve YDR tablolarını formülden güncelle</span>
+                                </label>
                                 <button onclick="saveAnnualStep1AndNext()" class="px-6 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-md transition flex items-center gap-2">
                                     <span>Kaydet ve 2. Adıma Geç (YÇP Düzenle)</span><i class="fa-solid fa-arrow-right"></i>
                                 </button>
@@ -9047,6 +9129,69 @@
             }).join('');
         }
 
+        function parseAnnDateTrOrIso(raw) {
+            const s = String(raw || '').trim();
+            if (!s) return null;
+            let day, month, year;
+            if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(s)) {
+                [day, month, year] = s.split('.').map(n => parseInt(n, 10));
+            } else if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(s)) {
+                [year, month, day] = s.split('-').map(n => parseInt(n, 10));
+            } else {
+                return null;
+            }
+            if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+            const d = new Date(Date.UTC(year, month - 1, day));
+            if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
+            return { day, month, year };
+        }
+
+        function computeAnnDocValidity(status, dateVal, hazardClass, workYear) {
+            const hz = String(hazardClass || 'Çok Tehlikeli').toLowerCase();
+            const periodYears = hz.includes('az') ? 6 : ((hz.includes('çok') || hz.includes('cok')) ? 2 : 4);
+            if (status === 'yapilmadi') {
+                return { cls: 'bg-rose-100 border-rose-300 text-rose-800', icon: 'fa-circle-xmark', text: `Yapılmadı — YÇP'ye yeniden hazırlama planlanacak (${periodYears} yıllık periyot).` };
+            }
+            const parsed = parseAnnDateTrOrIso(dateVal);
+            if (!parsed) {
+                return { cls: 'bg-amber-50 border-amber-300 text-amber-800', icon: 'fa-triangle-exclamation', text: `Tarih giriniz (GG.AA.YYYY) — Geçerlilik süresi: ${periodYears} yıl.` };
+            }
+            const expDate = new Date(Date.UTC(parsed.year + periodYears, parsed.month - 1, parsed.day));
+            const expStr = `${String(expDate.getUTCDate()).padStart(2, '0')}.${String(expDate.getUTCMonth() + 1).padStart(2, '0')}.${expDate.getUTCFullYear()}`;
+            const now = new Date();
+            const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+            if (expDate.getTime() < todayUtc) {
+                return { cls: 'bg-rose-100 border-rose-400 text-rose-900', icon: 'fa-circle-exclamation', text: `SÜRESİ DOLMUŞ! Son geçerlilik: ${expStr} (${periodYears} yıl)` };
+            }
+            if (expDate.getUTCFullYear() <= (parseInt(workYear, 10) || (now.getFullYear() + 1))) {
+                return { cls: 'bg-amber-100 border-amber-400 text-amber-900', icon: 'fa-clock', text: `${workYear} yılında yenilenmeli — Son geçerlilik: ${expStr} (${periodYears} yıl)` };
+            }
+            return { cls: 'bg-emerald-100 border-emerald-400 text-emerald-900', icon: 'fa-circle-check', text: `Geçerli — Son geçerlilik: ${expStr} (${periodYears} yıl)` };
+        }
+
+        function updateAnnualDocValidityBadges() {
+            const hz = (document.getElementById('annHazardClass') || {}).value || 'Çok Tehlikeli';
+            const wkYr = (document.getElementById('annWorkYear') || {}).value || (new Date().getFullYear() + 1);
+
+            const rdStatus = (document.getElementById('annRdStatus') || {}).value || 'yapildi';
+            const rdDate = (document.getElementById('annRdDate') || {}).value || '';
+            const rdEl = document.getElementById('annRdValidityBadge');
+            if (rdEl) {
+                const v = computeAnnDocValidity(rdStatus, rdDate, hz, wkYr);
+                rdEl.className = `text-[10px] font-bold px-2.5 py-1.5 rounded-lg border flex items-center gap-1.5 ${v.cls}`;
+                rdEl.innerHTML = `<i class="fa-solid ${v.icon}"></i><span>${v.text}</span>`;
+            }
+
+            const adepStatus = (document.getElementById('annAdepStatus') || {}).value || 'yapildi';
+            const adepDate = (document.getElementById('annAdepDate') || {}).value || '';
+            const adepEl = document.getElementById('annAdepValidityBadge');
+            if (adepEl) {
+                const v = computeAnnDocValidity(adepStatus, adepDate, hz, wkYr);
+                adepEl.className = `text-[10px] font-bold px-2.5 py-1.5 rounded-lg border flex items-center gap-1.5 ${v.cls}`;
+                adepEl.innerHTML = `<i class="fa-solid ${v.icon}"></i><span>${v.text}</span>`;
+            }
+        }
+
         function collectAnnualChecks() {
             const checks = {};
             document.querySelectorAll('[data-ann-check]').forEach(el => {
@@ -9055,6 +9200,17 @@
                 if (!checks[k]) checks[k] = {};
                 checks[k][f] = el.value.trim();
             });
+            checks.risk_degerlendirmesi = {
+                status: (document.getElementById('annRdStatus') || {}).value || 'yapildi',
+                date: ((document.getElementById('annRdDate') || {}).value || '').trim(),
+                method: (document.getElementById('annRdMethod') || {}).value || '5*5 L Matris',
+                rev_no: ((document.getElementById('annRdRevNo') || {}).value || '00').trim() || '00'
+            };
+            checks.adep = {
+                status: (document.getElementById('annAdepStatus') || {}).value || 'yapildi',
+                date: ((document.getElementById('annAdepDate') || {}).value || '').trim(),
+                rev_no: ((document.getElementById('annAdepRevNo') || {}).value || '00').trim() || '00'
+            };
             return checks;
         }
 
@@ -9243,7 +9399,17 @@
             document.getElementById('annEmployerRep').value = r.employer_rep || '';
             let checks = {};
             try { checks = r.checks_json ? JSON.parse(r.checks_json) : {}; } catch (_) {}
+            const rd = checks.risk_degerlendirmesi || {};
+            const adep = checks.adep || {};
+            document.getElementById('annRdStatus').value = rd.status || 'yapildi';
+            document.getElementById('annRdDate').value = rd.date || '';
+            document.getElementById('annRdMethod').value = rd.method || '5*5 L Matris';
+            document.getElementById('annRdRevNo').value = rd.rev_no || '00';
+            document.getElementById('annAdepStatus').value = adep.status || 'yapildi';
+            document.getElementById('annAdepDate').value = adep.date || '';
+            document.getElementById('annAdepRevNo').value = adep.rev_no || '00';
             renderAnnualChecks(checks);
+            updateAnnualDocValidityBadges();
             renderAnnualTables();
         }
 
@@ -9276,6 +9442,7 @@
                 evalDateEl.value = `31.12.${evYr}`;
                 ycpDateEl.value = getFirstBusinessDayOfJanuary(wkYr);
             }
+            updateAnnualDocValidityBadges();
         }
 
         function createNewAnnualRecord() {
@@ -9296,7 +9463,15 @@
             document.getElementById('annWorkYear').value = workYr;
             document.getElementById('annEvalPrepDate').value = `31.12.${evalYr}`;
             document.getElementById('annYcpPrepDate').value = getFirstBusinessDayOfJanuary(workYr);
+            document.getElementById('annRdStatus').value = 'yapildi';
+            document.getElementById('annRdDate').value = '';
+            document.getElementById('annRdMethod').value = '5*5 L Matris';
+            document.getElementById('annRdRevNo').value = '00';
+            document.getElementById('annAdepStatus').value = 'yapildi';
+            document.getElementById('annAdepDate').value = '';
+            document.getElementById('annAdepRevNo').value = '00';
             renderAnnualChecks({});
+            updateAnnualDocValidityBadges();
             renderAnnualTables();
             goAnnualStep(1);
         }
@@ -9330,7 +9505,9 @@
                 ih_cert_no: document.getElementById('annIhCert').value.trim(),
                 employer_rep: document.getElementById('annEmployerRep').value.trim(),
                 checks: collectAnnualChecks(),
-                ...(!activeAnnualId ? { ydr_rows: null, ycp_rows: null, sync_ycp: true } : {})
+                ...((!activeAnnualId || (document.getElementById('annSyncTablesOnSave') && document.getElementById('annSyncTablesOnSave').checked))
+                    ? { ydr_rows: null, ycp_rows: null, sync_ycp: true }
+                    : {})
             };
             const url = activeAnnualId ? `/api/annual-evals/${activeAnnualId}` : '/api/annual-evals';
             const method = activeAnnualId ? 'PUT' : 'POST';
