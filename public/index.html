@@ -2661,7 +2661,7 @@
                                                 </div>
                                                 <div>
                                                     <label class="block text-[9px] font-bold text-slate-500 mb-0.5">RD Tarihi</label>
-                                                    <input type="text" id="annRdDate" oninput="updateAnnualDocValidityBadges()" placeholder="GG.AA.YYYY" class="w-full px-2 py-1 bg-white border border-blue-200 rounded font-mono" />
+                                                    <input type="text" id="annRdDate" oninput="onAnnDocDateInput('annRdStatus', this)" placeholder="GG.AA.YYYY" class="w-full px-2 py-1 bg-white border border-blue-200 rounded font-mono" />
                                                 </div>
                                                 <div>
                                                     <label class="block text-[9px] font-bold text-slate-500 mb-0.5">Değerlendirme Metodu</label>
@@ -2698,7 +2698,7 @@
                                                 </div>
                                                 <div>
                                                     <label class="block text-[9px] font-bold text-slate-500 mb-0.5">ADEP Tarihi</label>
-                                                    <input type="text" id="annAdepDate" oninput="updateAnnualDocValidityBadges()" placeholder="GG.AA.YYYY" class="w-full px-2 py-1 bg-white border border-rose-200 rounded font-mono" />
+                                                    <input type="text" id="annAdepDate" oninput="onAnnDocDateInput('annAdepStatus', this)" placeholder="GG.AA.YYYY" class="w-full px-2 py-1 bg-white border border-rose-200 rounded font-mono" />
                                                 </div>
                                                 <div class="col-span-2">
                                                     <label class="block text-[9px] font-bold text-slate-500 mb-0.5">Revizyon No</label>
@@ -9108,7 +9108,8 @@
             set('annCompanyName', f.company_name);
             set('annSgkNo', f.sgk_sicil_no);
             set('annNace', f.nace_code);
-            set('annAddress', f.city);
+            const addrEl = document.getElementById('annAddress');
+            if (addrEl && !addrEl.value.trim() && f.city) addrEl.value = f.city;
             const hz = ['Az Tehlikeli', 'Tehlikeli', 'Çok Tehlikeli'].includes(f.hazard_class) ? f.hazard_class : 'Çok Tehlikeli';
             document.getElementById('annHazardClass').value = hz;
             ['annEmpMale', 'annEmpFemale', 'annEmpYoung', 'annEmpChild'].forEach(i => set(i, 0));
@@ -9172,7 +9173,7 @@
                             </select>
                         </div>
                         <div class="grid ${item.hasFirm ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5">
-                            <input type="text" data-ann-check="${item.key}" data-field="date" value="${(c.date || '').replace(/"/g, '&quot;')}" placeholder="Tarih (GG.AA.YYYY)" class="px-2 py-1 bg-white border border-slate-300 rounded text-[11px]">
+                            <input type="text" data-ann-check="${item.key}" data-field="date" oninput="onAnnCheckDateInput(this)" value="${(c.date || '').replace(/"/g, '&quot;')}" placeholder="Tarih (GG.AA.YYYY)" class="px-2 py-1 bg-white border border-slate-300 rounded text-[11px]">
                             ${item.hasFirm ? `<input type="text" data-ann-check="${item.key}" data-field="firm" value="${(c.firm || '').replace(/"/g, '&quot;')}" placeholder="Kontrol / Eğitim Firması" class="px-2 py-1 bg-white border border-slate-300 rounded text-[11px]">` : ''}
                         </div>
                     </div>
@@ -9184,10 +9185,17 @@
             const s = String(raw || '').trim();
             if (!s) return null;
             let day, month, year;
-            if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(s)) {
-                [day, month, year] = s.split('.').map(n => parseInt(n, 10));
-            } else if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(s)) {
-                [year, month, day] = s.split('-').map(n => parseInt(n, 10));
+            const dmyMatch = /^(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{2}|\d{4})$/.exec(s);
+            const isoMatch = /^(\d{4})\s*-\s*(\d{1,2})\s*-\s*(\d{1,2})$/.exec(s);
+            if (dmyMatch) {
+                day = parseInt(dmyMatch[1], 10);
+                month = parseInt(dmyMatch[2], 10);
+                year = parseInt(dmyMatch[3], 10);
+                if (dmyMatch[3].length === 2) year += 2000;
+            } else if (isoMatch) {
+                year = parseInt(isoMatch[1], 10);
+                month = parseInt(isoMatch[2], 10);
+                day = parseInt(isoMatch[3], 10);
             } else {
                 return null;
             }
@@ -9195,6 +9203,28 @@
             const d = new Date(Date.UTC(year, month - 1, day));
             if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
             return { day, month, year };
+        }
+
+        function onAnnCheckDateInput(inputEl) {
+            if (!inputEl) return;
+            const key = inputEl.getAttribute('data-ann-check');
+            if (!key) return;
+            if (parseAnnDateTrOrIso(inputEl.value)) {
+                const statusEl = document.querySelector(`[data-ann-check="${key}"][data-field="status"]`);
+                if (statusEl && statusEl.value !== 'yapildi') {
+                    statusEl.value = 'yapildi';
+                }
+            }
+        }
+
+        function onAnnDocDateInput(statusSelectId, inputEl) {
+            if (inputEl && parseAnnDateTrOrIso(inputEl.value)) {
+                const statusEl = document.getElementById(statusSelectId);
+                if (statusEl && statusEl.value !== 'yapildi') {
+                    statusEl.value = 'yapildi';
+                }
+            }
+            updateAnnualDocValidityBadges();
         }
 
         function computeAnnDocValidity(status, dateVal, hazardClass, workYear) {
@@ -9533,9 +9563,14 @@
             activeAnnualPayload = null;
             document.getElementById('annualRecordSelect').value = '';
             document.getElementById('btnAnnualDelete').classList.add('hidden');
-            ['annCompanyName', 'annSgkNo', 'annNace', 'annPhone', 'annEmail', 'annAddress', 'annIguName', 'annIguCert', 'annIhName', 'annIhCert', 'annEmployerRep'].forEach(id => {
+            ['annCompanyName', 'annSgkNo', 'annNace', 'annIguName', 'annIguCert', 'annIhName', 'annIhCert'].forEach(id => {
                 document.getElementById(id).value = '';
             });
+            if (!preserveChecks) {
+                ['annPhone', 'annAddress', 'annEmail', 'annEmployerRep'].forEach(id => {
+                    document.getElementById(id).value = '';
+                });
+            }
             ['annEmpMale', 'annEmpFemale', 'annEmpYoung', 'annEmpChild', 'annEmpTotal'].forEach(id => {
                 document.getElementById(id).value = 0;
             });

@@ -82,16 +82,17 @@ function parseTurkishOrIsoDate(dateStr) {
     const raw = String(dateStr || '').trim();
     if (!raw) return null;
     let day, month, year;
-    if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(raw)) {
-        const parts = raw.split('.');
-        day = parseInt(parts[0], 10);
-        month = parseInt(parts[1], 10);
-        year = parseInt(parts[2], 10);
-    } else if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(raw)) {
-        const parts = raw.split('-');
-        year = parseInt(parts[0], 10);
-        month = parseInt(parts[1], 10);
-        day = parseInt(parts[2], 10);
+    const dmyMatch = /^(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{2}|\d{4})$/.exec(raw);
+    const isoMatch = /^(\d{4})\s*-\s*(\d{1,2})\s*-\s*(\d{1,2})$/.exec(raw);
+    if (dmyMatch) {
+        day = parseInt(dmyMatch[1], 10);
+        month = parseInt(dmyMatch[2], 10);
+        year = parseInt(dmyMatch[3], 10);
+        if (dmyMatch[3].length === 2) year += 2000;
+    } else if (isoMatch) {
+        year = parseInt(isoMatch[1], 10);
+        month = parseInt(isoMatch[2], 10);
+        day = parseInt(isoMatch[3], 10);
     } else {
         return null;
     }
