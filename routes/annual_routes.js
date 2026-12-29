@@ -1175,33 +1175,6 @@ function buildStandaloneYcpFromChecks(rec, checks) {
         return parsed ? parsed.month : null;
     };
 
-    const ensureSpecialRow = (matchText, factory, cfg, defaultPendingMonth) => {
-        const needle = trLower(matchText);
-        const idx = acts.findIndex(a => trLower(a.desc).includes(needle));
-        if (cfg && cfg.needed === 'gerek_yok') {
-            if (idx !== -1) acts.splice(idx, 1);
-            return;
-        }
-        let row = idx !== -1 ? acts[idx] : factory();
-        if (idx === -1) acts.push(row);
-
-        if (cfg) {
-            if (cfg.status === 'yapildi') {
-                const mNum = extractMonth(cfg.date);
-                if (mNum) {
-                    row.months = [mNum];
-                    row.g_months = [mNum];
-                } else {
-                    row.months = [defaultPendingMonth];
-                    row.g_months = [];
-                }
-            } else {
-                row.months = [defaultPendingMonth];
-                row.g_months = [];
-            }
-        }
-    };
-
     // Temel İSG Eğitimi, Yangın Tatbikatı, Sertifikalı İlkyardımcı ve Yüksekte Çalışma Eğitimi
     // artık 1.0.2 YEP (Yıllık Eğitim Planı) belgesinde yönetilir; YÇP'de varsa temizlenir.
     acts = acts.filter(a => {
@@ -1291,13 +1264,10 @@ function buildStandaloneYcpFromChecks(rec, checks) {
             row.months = [];
             row.g_months = [];
         } else if (cfg.status === 'yapildi') {
+            // YÇP önümüzdeki yılın planıdır: yapılan periyodik kontrolün yenileneceği tek ay P olarak işaretlenir, G daima boş kalır.
             const mNum = extractMonth(cfg.date);
-            if (mNum) {
-                if (!row.months.includes(mNum)) row.months.push(mNum);
-                if (!row.g_months.includes(mNum)) row.g_months.push(mNum);
-                row.months.sort((a, b) => a - b);
-                row.g_months.sort((a, b) => a - b);
-            }
+            row.months = mNum ? [mNum] : [];
+            row.g_months = [];
         } else {
             row.months = [1];
             row.g_months = [];

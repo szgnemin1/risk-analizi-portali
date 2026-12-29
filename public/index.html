@@ -9103,7 +9103,7 @@
             const f = annualDirectory.find(x => String(x.id) === String(id));
             if (!f) return;
             if (activeAnnualId && !confirm('Şu an açık kayıt var. Seçilen firma için YENİ kayıt oluşturulsun mu?')) return;
-            createNewAnnualRecord();
+            createNewAnnualRecord(true);
             const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
             set('annCompanyName', f.company_name);
             set('annSgkNo', f.sgk_sicil_no);
@@ -9118,6 +9118,7 @@
             set('annIhName', f.ih_name);
             set('annIhCert', f.ih_cert_no);
             document.getElementById('annDirSearch').value = f.company_name;
+            updateAnnualDocValidityBadges();
         }
 
         async function importAnnualDirectoryExcel(input) {
@@ -9527,7 +9528,7 @@
             updateAnnualDocValidityBadges();
         }
 
-        function createNewAnnualRecord() {
+        function createNewAnnualRecord(preserveChecks = true) {
             activeAnnualId = null;
             activeAnnualPayload = null;
             document.getElementById('annualRecordSelect').value = '';
@@ -9545,19 +9546,23 @@
             document.getElementById('annWorkYear').value = workYr;
             document.getElementById('annEvalPrepDate').value = `31.12.${evalYr}`;
             document.getElementById('annYcpPrepDate').value = getFirstBusinessDayOfJanuary(workYr);
-            document.getElementById('annRdStatus').value = 'yapildi';
-            document.getElementById('annRdDate').value = '';
-            document.getElementById('annRdMethod').value = '5*5 L Matris';
-            document.getElementById('annRdRevNo').value = '00';
-            document.getElementById('annAdepStatus').value = 'yapildi';
-            document.getElementById('annAdepDate').value = '';
-            document.getElementById('annAdepRevNo').value = '00';
-            const eduRenewNeedEl = document.getElementById('annEduRenewNeeded');
-            const eduRenewMonthEl = document.getElementById('annEduRenewMonth');
-            if (eduRenewNeedEl) eduRenewNeedEl.value = 'gerek_yok';
-            if (eduRenewMonthEl) eduRenewMonthEl.value = '1';
+            const checksContainer = document.getElementById('annChecksContainer');
+            const shouldResetChecks = !preserveChecks || !checksContainer || checksContainer.children.length === 0;
+            if (shouldResetChecks) {
+                document.getElementById('annRdStatus').value = 'yapildi';
+                document.getElementById('annRdDate').value = '';
+                document.getElementById('annRdMethod').value = '5*5 L Matris';
+                document.getElementById('annRdRevNo').value = '00';
+                document.getElementById('annAdepStatus').value = 'yapildi';
+                document.getElementById('annAdepDate').value = '';
+                document.getElementById('annAdepRevNo').value = '00';
+                const eduRenewNeedEl = document.getElementById('annEduRenewNeeded');
+                const eduRenewMonthEl = document.getElementById('annEduRenewMonth');
+                if (eduRenewNeedEl) eduRenewNeedEl.value = 'gerek_yok';
+                if (eduRenewMonthEl) eduRenewMonthEl.value = '1';
+                renderAnnualChecks({});
+            }
             toggleAnnEduRenewMonth();
-            renderAnnualChecks({});
             updateAnnualDocValidityBadges();
             renderAnnualTables();
             goAnnualStep(1);
