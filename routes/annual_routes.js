@@ -190,7 +190,7 @@ function formatYdrCheckRow(cfg, opts) {
             key: opts.key,
             title: opts.title,
             date: '-',
-            person: opts.defaultPersonPending || 'İşveren / Yetkili Firma',
+            person: firmVal || opts.defaultPersonPending || 'İşveren / Yetkili Firma',
             repeat: opts.repeat || 'Yılda 1 kez',
             method: opts.method || '-',
             result: opts.pendingText || 'Firma tarafından yeniden teklif alınıp tarih verilecektir.'
@@ -389,14 +389,14 @@ function getCompanyYdrData(company) {
         formatYdrCheckRow(checks.tatbikat, {
             no: 8,
             key: 'tatbikat',
-            title: 'Tatbikat Takip Çalışmaları',
+            title: 'Acil Durum Tatbikatı',
             repeat: 'Yılda 1 kez',
             method: 'Acil Durum Tatbikatı',
             defaultPersonPending: `${iguLabel} / Acil Durum Ekipleri`,
             defaultPersonDone: `${iguLabel} / Acil Durum Ekipleri`,
             notNeededText: 'Gerekli değildir / Kapsam dışı',
             pendingText: 'Planlanan tarihte tahliye ve yangın tatbikatı gerçekleştirilecektir.',
-            doneText: () => 'Acil durum tahliye ve yangın tatbikatı yapılmıştır.'
+            doneText: (firm) => firm ? `${firm} tarafından acil durum tahliye ve yangın tatbikatı yapılmıştır.` : 'Acil durum tahliye ve yangın tatbikatı yapılmıştır.'
         }),
         formatYdrCheckRow(checks.ilkyardim, {
             no: 9,
